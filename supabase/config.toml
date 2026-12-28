@@ -1,0 +1,2 @@
+[functions.mine]
+verify_jwt = false
