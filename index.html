@@ -1,0 +1,59 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ДНА НЕТ • Oddly</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090914;color:#fcf1d9;font:bold 15px monospace}main{max-width:510px;margin:auto;height:100dvh;display:flex;flex-direction:column;background:#19192e;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}header,footer{padding:14px}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}strong{font-size:21px;letter-spacing:-1px}b{color:#ffcb54}i{color:#67eee3;font-style:normal}section{position:relative;flex:1;min-height:0;overflow:hidden;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;background:#100f20}canvas{width:100%;height:100%;image-rendering:pixelated}aside{position:absolute;inset:5% 0 auto;text-shadow:3px 4px #0a0914;pointer-events:none}h1{font-size:42px;margin:4px}small{color:#beb9cf}#msg{position:absolute;bottom:4%;left:5%;width:90%;background:#101022ee;padding:9px;color:#ffda80;pointer-events:none}progress{width:100%;height:13px;border:0;margin:8px 0;background:#34334c;accent-color:#ffc14e}progress::-webkit-progress-bar{background:#34334c}progress::-webkit-progress-value{background:#ffc14e}#hp{width:48%}#hp::-webkit-progress-value{background:#55dfcb}button{background:#373650;color:white;font:inherit;border:0;padding:12px 8px;box-shadow:0 4px #11101e;cursor:pointer;touch-action:manipulation}button:active{transform:translateY(2px)}nav button{flex:1;font-size:13px}button:first-child{background:#ffbf48;color:#251834}dialog{background:#212138;color:inherit;width:min(94%,460px);border:3px solid #636087;max-height:85dvh}dialog::backdrop{background:#090817cf}article{padding:16px 0;border-bottom:1px solid #42405e}button:disabled{opacity:.5}p{line-height:1.55}#close{float:right}
+</style>
+<main><header><strong>ДНА НЕТ</strong><small>v0.1</small><b id="money"></b><i>◆ 0</i></header>
+<section id="pit"><canvas width="180" height="230"></canvas><aside><small id="rock"></small><h1 id="depth"></h1><span id="health"></span><br><progress id="hp"></progress></aside><div id="msg"></div></section>
+<footer><div class="row"><b id="power"></b><small id="timer"></small></div><progress id="energy"></progress><nav><button onclick="show(0)">Прокачка</button><button onclick="show(1)">Находки</button><button onclick="show(2)">Рекорды</button></nav></footer></main>
+<dialog id="panel"><button id="close" onclick="panel.close()">✕</button><div id="body"></div></dialog>
+<script>
+const $=id=>document.getElementById(id),panel=$('panel'),pit=$('pit'),ctx=document.querySelector('canvas').getContext('2d'),key='oddly.mine.01'
+const finds=[[5,'Каменный пельмень','Варить ещё 65 миллионов лет.'],[12,'Пульт','Вот он где.'],[25,'Шахтёр','Он копает вверх.'],[50,'Холодильник','Внутри светло. Снаружи 400 градусов.'],[100,'Остановка','Автобус ушёл в меловом периоде.'],[200,'Древний ноутбук','Обновление 97%.'],[500,'Розетка','Заземление идеальное.'],[1000,'Сервер игры','Кирку убери.']]
+const fresh=()=>({d:0,e:500,max:500,hit:1,auto:0,c:0,h:0}),slot=()=>Math.floor((Date.now()+10800000)/21600000),week=()=>Math.floor((slot()+12)/28)
+let s={...fresh(),best:0,all:0,found:[],week:week(),slot:slot()},local=true
+try{Object.assign(s,JSON.parse(localStorage.getItem(key)))}catch{local=false}
+function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{local=false}}
+function sync(){if(s.week!==week())Object.assign(s,fresh(),{week:week()});if(s.slot!==slot()){s.e=s.max;s.slot=slot()}save()}
+const layer=()=>Math.floor(s.d/20),life=()=>3+layer()*3,price=()=>[10*s.hit*s.hit,40+(s.max-500)*2,35]
+let note='',until=0,impact=0,hold,particles=[]
+function info(t){note=t;until=Date.now()+3000}
+function ui(){
+$('money').textContent='◉ '+s.c;$('depth').textContent=s.d+' м';$('rock').textContent=['ЗЕМЛЯ','СЛАНЕЦ','ГРАНИТ','БАЗАЛЬТ','ОБСИДИАН'][layer()%5];$('health').textContent=(life()-s.h)+' / '+life()+' HP';$('hp').max=life();$('hp').value=life()-s.h
+$('power').textContent='ϟ '+s.e+' / '+s.max;$('energy').max=s.max;$('energy').value=s.e
+$('timer').textContent='До полной '+new Date(21600000-(Date.now()+10800000)%21600000).toISOString().slice(11,19)
+let f=finds.find(a=>a[0]>s.d)
+$('msg').textContent=Date.now()<until?note:!s.e?'Энергия закончилась':!s.d?'Нажми на шахту, чтобы копать':(s.auto?'Удерживай для серии':'Урон '+s.hit)+(f?' · До находки '+(f[0]-s.d)+' м':' · Глубже!')
+}
+function stop(){clearInterval(hold)}
+function dig(){sync();if(!s.e||panel.open){stop();return} s.e--;s.h+=s.hit;impact=performance.now()
+for(let i=0;i<8;i++)particles.push([88+Math.random()*18,172,Math.random()*5-2.5,-1-Math.random()*4])
+if(s.h>=life()){let gain=2+layer();s.h=0;s.d++;s.best=Math.max(s.best,s.d);let f=finds.find(a=>a[0]===s.d)
+if(f&&!s.found.includes(s.d)){s.found.push(s.d);gain+=10;info(f[1]+'! +10 ◉ · '+f[2])}s.c+=gain;s.all+=gain}
+save();ui()}
+pit.onpointerdown=e=>{if(!e.isPrimary)return;e.preventDefault();pit.setPointerCapture(e.pointerId);stop();dig();if(s.auto)hold=setInterval(dig,155)}
+pit.onlostpointercapture=pit.onpointerup=pit.onpointercancel=window.onblur=stop;document.onvisibilitychange=stop
+function buy(i){sync();let p=price()[i];if(s.c<p||i===2&&s.auto)return;s.c-=p;if(!i)s.hit++;else if(i===1){s.max+=50;s.e+=50}else s.auto=1;save();ui();show(0)}
+function show(n){stop();sync();$('body').innerHTML='<h2>'+['Прокачка','Находки','Рекорды'][n]+'</h2>'+(n===0?'<b>◉ '+s.c+'</b>'+['Кирка · '+s.hit+' → '+(s.hit+1),'Энергия · +50','Удержание'].map((a,i)=>'<article class="row">'+a+(i===2&&s.auto?'<i>Открыто</i>':'<button onclick="buy('+i+')" '+(s.c<price()[i]?'disabled':'')+'>'+price()[i]+' ◉</button>')+'</article>').join('')+'<p>По понедельникам в 00:00 МСК глубина, монеты и улучшения сбрасываются. Коллекция остаётся.</p>':n===1?finds.map(([d,t,j])=>'<article>'+d+' м · '+(s.found.includes(d)?'<b>'+t+'</b><p>'+j+'</p>':'???')+'</article>').join(''):'<p>За неделю · '+s.d+' м<br>Рекорд · '+s.best+' м<br>Всего добыто · '+s.all+' ◉</p><p>Одиночный прототип. Лиги пока отключены.</p><small>'+(local?'Сохранение в этом браузере':'Хранилище недоступно')+'</small>');if(!panel.open)panel.showModal()}
+</script><script>
+function r(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+function draw(t){
+let a=t-impact<110?1:0,L=layer()%5,C=['#854938','#484668','#704b60','#384458','#573c70'][L],D='#110f22',Y='#ffba35',T='#5af1df'
+r(0,0,180,230,D)
+for(let i=0;i<30;i++){let x=i*47%180,y=(i*83+230-Math.floor(t/65)%230)%230;r(x,y,1,1,'#574558')}
+for(let i=0;i<20;i++)for(let j=0;j<15;j++){
+let q=(i*71+j*53+s.d*29)%101,x=j*12,y=i*12
+if(i<15&&j>1+q%2&&j<13-q%2)continue
+r(x,y,12,12,C);r(x,y,12,3,'#ffffff14');r(x+q%8,y+5,4,3,'#150c2566');r(x,y+10,10,2,'#140c2244');if(q<9){r(x+3,y+1,4,7,T);r(x+6,y+6,3,4,'#199ca3')}}
+for(let x of [30,143]){r(x,0,8,180,'#49273a');r(x,0,3,180,'#955539');for(let y of [20,85,155]){r(x-1,y,10,7,'#363348');r(x+3,y+2,2,2,'#aba1a3')}}
+r(22,87,136,7,'#6d403a');r(22,87,136,2,'#ac6742')
+for(let x of [44,136]){r(x,94,1,10,'#c38a55');for(let k=17;k>3;k-=4)r(x-k,109-k,k*2,k*2,'#ff912612');r(x-4,104,9,11,Y);r(x-2,105,5,8,'#fff6b8')}
+r(40,180,100,16,C);r(40,180,100,3,'#ffcf80');for(let k=0;k<s.h/life()*25;k++)r(100+Math.sin(k)*3-k/2,180+k,3,2,D)
+ctx.save();ctx.translate(76,179+a*2)
+r(-11,-9,9,10,D);r(3,-9,9,10,D);r(-10,-24,20,19,'#317c96');r(-7,-23,3,13,T);r(4,-23,3,13,T);r(-11,-13,22,4,'#673635');r(-2,-13,5,4,Y)
+r(-10,-40,24,17,'#ef9962');r(-11,-34,6,9,'#9b503d');r(7,-35,3,5,D);r(5,-26,9,3,D)
+r(-12,-47,25,10,Y);r(-8,-51,17,5,Y);r(-15,-41,32,5,'#ff8b21');r(5,-48,9,9,'#51404b');r(7,-46,5,5,'#fffcca')
+r(9,-21,10,7,'#ff9861');ctx.translate(18,-18);ctx.rotate(a?1.98:0.45+Math.sin(t/350)*.07);r(-2,-27,4,35,'#c78342');r(-12,-27,24,5,'#7cb0cb');r(-9,-29,18,3,'#dcfaff');r(10,-24,4,7,'#91bacb');r(-14,-24,4,7,'#91bacb');ctx.restore()
+particles=particles.filter(p=>{p[0]+=p[2];p[1]+=p[3];p[3]+=.28;r(p[0],p[1],3,3,Y);return p[1]<186})
+requestAnimationFrame(draw)}
+sync();ui();requestAnimationFrame(draw);setInterval(()=>{if(slot()!=s.slot)sync();ui()},500)
+</script></html>
