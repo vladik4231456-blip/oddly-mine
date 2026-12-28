@@ -27,12 +27,15 @@ Deno.serve(async req=>{
   if(typeof initData!=='string'||initData.length>16384)return reply({},400)
   const uid=await verify(initData,token)
   if(!uid)return reply({},401)
-  if(!['read','dig','buy'].includes(cmd)||![n,idx,expected].every(Number.isSafeInteger))return reply({},400)
+  if(!['read','dig','buy','board','share'].includes(cmd)||![n,idx,expected].every(Number.isSafeInteger))return reply({},400)
+  const user=JSON.parse(new URLSearchParams(initData).get('user')||'{}')
+  const nick=String(user.first_name||'Шахтёр').slice(0,32)
+  const pic=/^https:\/\/(?:[a-z0-9-]+\.)*(?:t\.me|telegram\.org|telegram-cdn\.org)\//i.test(user.photo_url||'')?user.photo_url:null
   const secret=JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'{}').default||Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   if(!secret)return reply({},503)
   const h:Record<string,string>={apikey:secret,'Content-Type':'application/json'}
   if(!secret.startsWith('sb_secret_'))h.Authorization='Bearer '+secret
-  const r=await fetch(Deno.env.get('SUPABASE_URL')+'/rest/v1/rpc/mine_turn',{method:'POST',headers:h,body:JSON.stringify({uid,cmd,n,idx,expected})})
+  const r=await fetch(Deno.env.get('SUPABASE_URL')+'/rest/v1/rpc/mine_play',{method:'POST',headers:h,body:JSON.stringify({uid,cmd,n,idx,expected,nick,pic})})
   return r.ok?reply(await r.json()):reply({},r.status===400?409:502)
  }catch{return reply({},400)}
 })
