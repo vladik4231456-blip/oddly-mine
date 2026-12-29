@@ -2,7 +2,7 @@ import {friends} from './friends.js'
 import {openBoard,leagues} from './board.js'
 import {profile,testing,online,network} from './platform.js'
 import {controls} from './lab.js'
-import {collected,finds,rocks,prices} from './config.js'
+import {collected,finds,rockName,prices} from './config.js'
 import {s,local,refill,remaining,seasonNo} from './save.js'
 import {life,layer,quote} from './game.js'
 import {icon} from './icons.js'
@@ -34,7 +34,7 @@ export function ui(items=[]){
     note='✦ '+item[1]+(item[3]?'! · ':'! +10 ◉ · ')+item[2];until=Date.now()+3000}
   $('money').textContent='◉ '+fmt(s.c)
   $('depth').textContent=fmt(s.d)+' м'
-  $('rock').textContent=rocks[layer()%rocks.length].toUpperCase()
+  $('rock').textContent=rockName(layer()).toUpperCase()
   $('health').textContent=(life()-s.h)+' / '+life()+' HP'
   $('hp').max=life()
   $('hp').value=life()-s.h

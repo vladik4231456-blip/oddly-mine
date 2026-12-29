@@ -1,32 +1,63 @@
-import {wall,pick} from './art.js'
-import {colors} from './config.js'
+import {wall,pickFrame} from './art.js'
+import {colors,rockIndex} from './config.js'
 import {s} from './save.js'
 import {life,layer} from './game.js'
 
 const ctx=document.querySelector('canvas').getContext('2d')
 let last=0,impact=-500,broken=-500,scrollYMine=0,particles=[],labels=[]
-let current=layer()%colors.length,previous=current,transition=-500
+let current=rockIndex(layer()),previous=current,transition=-500
 export function effect(hit){
   impact=performance.now()
   if(hit.meters){
     broken=impact
     scrollYMine=(scrollYMine+12*hit.meters)%1575600
   }
-  for(let i=0;i<(hit.meters?18:6);i++){
-    particles.push([108+Math.random()*12,177,Math.random()*5-2.5,-1-Math.random()*4,hit.meters&&i%2===0])
+  const count=hit.meters?14:5
+  for(let i=0;i<count;i++){
+    const chip=i%3!==0
+    particles.push([114,178,(Math.random()-.5)*5,-1.2-Math.random()*3.8,chip?colors[current]:i%2?'#ffcd54':'#fff4d6',chip?3:1])
   }
-  // One label per lane, even when the pick swings faster than the fade.
-  labels[0]=[impact,125,147,'−'+hit.damage,'#fff2dc']
-  if(hit.coins)labels[1]=[impact,54,123,'+'+hit.coins+' ◉','#ffcc57']
+  if(particles.length>64)particles.splice(0,particles.length-64)
+  labels[0]=[impact,119,'-'+hit.damage,false]
+  if(hit.coins)labels[1]=[impact,103,'+'+hit.coins,true]
+}
+const glyphs={
+  '0':'75557','1':'26227','2':'71747','3':'71717','4':'55711',
+  '5':'74717','6':'74757','7':'71122','8':'75757','9':'75717',
+  '+':'02720','-':'00700'
+}
+function label(t,[start,y,str,coin]){
+  const u=Math.max(0,(t-start)/510)
+  if(u>=1)return
+  const size=str.length>7?1:2
+  const width=(str.length*4-1)*size+(coin?10:0)
+  let x=90-Math.floor(width/2)
+  y-=Math.round(7*u)
+  ctx.globalAlpha=Math.min(1,4*(1-u))
+  r(x-2,y-2,width+4,size*5+4,'#110f22')
+  for(const char of str){
+    const rows=glyphs[char]
+    if(rows)for(let j=0;j<5;j++)for(let i=0;i<3;i++){
+      if(rows[j]&(4>>i))r(x+i*size,y+j*size,size,size,coin?'#ffcb51':'#fff4db')
+    }
+    x+=size*4
+  }
+  if(coin){
+    y+=size===2?1:-1
+    r(x+2,y,4,8,'#ce7426');r(x,y+2,8,4,'#ce7426')
+    r(x+1,y+1,6,5,'#ffbe32');r(x+2,y+1,2,4,'#fff2a1')
+  }
+  ctx.globalAlpha=1
 }
 function rockColor(t){
-  const next=layer()%colors.length
+  const next=rockIndex(layer())
   if(current!==next){previous=current;current=next;transition=t}
-  const u=Math.min(1,(t-transition)/440)
+  const u=Math.max(0,Math.min(1,(t-transition)/440))
+  const blend=u*u*(3-2*u)
   if(u>=1)return colors[current]
   const rgb=[1,3,5].map(i=>{
     const channel=k=>parseInt(colors[k].slice(i,i+2),16)
-    return Math.round(channel(previous)*(1-u)+channel(current)*u)
+    return Math.round(channel(previous)*(1-blend)+channel(current)*blend)
   })
   return 'rgb('+rgb.join(',')+')'
 }
@@ -36,12 +67,11 @@ function cracks(){
   const lines=[[[114,180],[111,184],[114,186],[109,190],[110,192]],[[112,185],[118,185],[121,188],[126,188]],[[111,188],[105,187],[101,190],[96,190]]]
   for(const [i,line] of lines.entries()){
     if(damage<i*.24)continue
-    ctx.beginPath()
-    ctx.moveTo(...line[0])
-    for(const point of line.slice(1,2+Math.floor(damage*4)))ctx.lineTo(...point)
-    ctx.lineWidth=damage>.7?2:1.2
-    ctx.strokeStyle='#271932'
-    ctx.stroke()
+    for(let j=1;j<Math.min(line.length,2+Math.floor(damage*4));j++){
+      const [x,y]=line[j-1],dx=line[j][0]-x,dy=line[j][1]-y
+      const steps=Math.max(Math.abs(dx),Math.abs(dy)),size=damage>.7?2:1
+      for(let k=0;k<=steps;k++)r(x+dx*k/steps,y+dy*k/steps,size,size,'#271932')
+    }
   }
 }
 
@@ -60,7 +90,8 @@ r(-W,230-H,W*2,H,['#110f22','#17102a','#081f29','#1b1624','#260f24'][zone])
 const shift=Math.round(scrollYMine-12*fall*fall)
 if(fall>.55)ctx.translate(Math.round(Math.sin(t/6)*fall),1)
 for(let i=0;i<30;i++){let x=i*47%180,y=(i*83+230-Math.floor(t/65)%230)%230;r(x,y,1,1,'#574558')}
-for(let row=Math.floor((230-H+shift)/12)-1;row<=16+Math.ceil(shift/12);row++)for(let j=-Math.ceil(W/24);j<15+Math.ceil(W/24);j++){
+const left=Math.floor((180-W)/24)-1,right=Math.ceil((180+W)/24)+1
+for(let row=Math.floor((230-H+shift)/12)-1;row<=Math.floor((179+shift)/12);row++)for(let j=left;j<right;j++){
 let q=((row*71+j*53)%101+101)%101,x=j*12,y=row*12-shift
 if(y<180&&j>1+q%2&&j<13-q%2)continue
 r(x,y,12,12,C);r(x,y,12,3,'#ffffff14');r(x+q%8,y+5,4,3,'#150c2566');r(x,y+10,10,2,'#140c2244');wall(r,x,y,q,current)}
@@ -76,15 +107,19 @@ r(-11,-9,9,10,D);r(3,-9,9,10,D);if(age>350)ctx.translate(0,Math.round(Math.sin(t
 r(-10,-24,20,19,'#317c96');r(-7,-23,3,13,T);r(4,-23,3,13,T);r(-11,-13,22,4,'#673635');r(-2,-13,5,4,Y)
 r(-10,-40,24,17,'#ef9962');r(-11,-34,6,9,'#9b503d');r(7,-35,3,t%3600<130?1:5,D);r(5,-26,9,3,D)
 r(-12,-47,25,10,Y);r(-8,-51,17,5,Y);r(-15,-41,32,5,'#ff8b21');r(5,-48,9,9,'#51404b');r(7,-46,5,5,'#fffcca')
-r(9,-21,10,7,'#ff9861');ctx.translate(18,-18);ctx.rotate(0.45+1.56*a+Math.sin(t/350)*.07);pick(r,s.hit,t);ctx.restore()
-particles=particles.filter(p=>{p[0]+=p[2]*dt;p[1]+=p[3]*dt;p[3]+=.28*dt;r(p[0],p[1],p[4]?4:2,p[4]?3:1,p[4]?(p[2]<0?C:'#b89486'):p[2]>0?Y:"#ffefe1");return p[1]<186})
-ctx.font='bold 9px monospace';ctx.textAlign='center'
-labels.forEach(([start,x,y,str,color])=>{
-let u=(t-start)/540
-if(u>=1)return
-ctx.globalAlpha=Math.min(1,2-2*u)
-ctx.strokeStyle=D;ctx.lineWidth=2;ctx.strokeText(str,x,y-19*u)
-ctx.fillStyle=color;ctx.fillText(str,x,y-19*u)
-})
+r(9,-21,10,7,'#ff9861')
+ctx.drawImage(pickFrame(s.hit,Math.round(a*8)),18-38,-18-38)
+r(15,-21,6,6,'#a65036');r(15,-21,5,4,'#ffb476')
+ctx.restore()
+let alive=0
+for(const p of particles){
+  p[0]+=p[2]*dt;p[1]+=p[3]*dt;p[3]+=.28*dt
+  if(p[1]>=181)continue
+  particles[alive++]=p
+  r(p[0],p[1],p[5],p[5],p[4])
+  if(p[5]>1)r(p[0],p[1],2,1,'#ffffff70')
+}
+particles.length=alive
+labels.forEach(item=>label(t,item))
 ctx.restore()
 requestAnimationFrame(draw)}

@@ -49,8 +49,10 @@ const finds=[[5,'Каменный пельмень','Варить ещё 65 ми
 ].map((item,i)=>[...item.slice(0,3),!!item[3],i+5]).sort((a,b)=>a[0]-b[0])
 const collected=s=>s.found.length+extras(s.best)
 const extras=best=>finds.filter(([d,,,extra])=>extra&&best>=d).length
-const rocks=['Земля','Сланец','Гранит','Базальт','Обсидиан','Малахит','Янтарь','Аметист','Каменная соль','Лазурит','Магнетит','Киноварь','Лёд','Магма','Космолит']
-const colors=['#854938','#484668','#704b60','#384458','#573c70','#18564e','#8d4a20','#56318a','#905973','#25458a','#303245','#802f41','#346383','#632537','#342350']
+const rocks=['Земля','Сланец','Гранит','Базальт','Обсидиан','Малахит','Янтарь','Аметист','Каменная соль','Лазурит','Магнетит','Киноварь','Лёд','Магма','Космолит','Звёздная пыль','Тёмный кварц','Плазмит','Бездна','Солнечный камень','Антиматерия']
+const rockIndex=n=>n<rocks.length?n:15+(n-15)%(rocks.length-15)
+const rockName=n=>rocks[rockIndex(n)]+(n<rocks.length?'':' · '+(1+Math.floor((n-15)/(rocks.length-15))))
+const colors=['#854938','#484668','#704b60','#384458','#573c70','#18564e','#8d4a20','#56318a','#905973','#25458a','#303245','#802f41','#346383','#632537','#342350','#284575','#483257','#752c59','#132e42','#854127','#362060']
 const fresh=()=>({d:0,e:500,max:500,hit:1,auto:0,c:0,h:0})
 const prices=s=>[10*s.hit*s.hit,40+(s.max-500-(s.bonus||0))*2,35]
 const repeatMs=155
@@ -477,7 +479,7 @@ async function friends(offset=0){
 ;
 // art
 // Palette, wall patterns and equipment are independent of game state.
-const veins=['#ffbb72','#99bfff','#ffcdac','#95cedd','#cf93ff','#51ffb2','#ffca45','#d897ff','#ffcede','#59c4ff','#bcc4df','#ff715e','#bbfbff','#ff942b','#ff78e4']
+const veins=['#ffbb72','#99bfff','#ffcdac','#95cedd','#cf93ff','#51ffb2','#ffca45','#d897ff','#ffcede','#59c4ff','#bcc4df','#ff715e','#bbfbff','#ff942b','#ff78e4','#91dfff','#ddacff','#ff72a7','#42efc5','#ffdc5e','#c38aff']
 function wall(r,x,y,q,k){
   const v=veins[k],l='#ffffff38',d='#0a081d55'
   const dot=(a,b,w,h,c)=>r(x+a,y+b,w,h,c)
@@ -497,7 +499,13 @@ function wall(r,x,y,q,k){
     case 11:for(let i=0;i<3;i++)dot(1+3*i,2+i*2,3,2,n===i?v:d);break
     case 12:dot(n,0,2,8,l);dot(n+2,7,3,2,l);dot(n+5,9,2,3,d);break
     case 13:for(let i=0;i<6;i++)dot(3+Math.abs(n-i),2*i,2,2,q%3?d:v);break
-    case 14:dot(n+2,6,5,1,l);dot(n+4,4,1,5,l);dot(10,2,1,1,v)
+    case 14:dot(n+2,6,5,1,l);dot(n+4,4,1,5,l);dot(10,2,1,1,v);break
+    case 15:dot(n,3,1,1,v);dot(9-n,7,2,2,l);break
+    case 16:for(let i=0;i<4;i++)dot(n+i,8-i*2,4,2,i===3?v:d);break
+    case 17:for(let i=0;i<6;i++)dot(i*2,2+Math.abs(i-n),2,1,q%3?l:v);break
+    case 18:dot(1,n,9,6,d);dot(3,n+1,5,1,l);dot(7,n+4,2,1,v);break
+    case 19:dot(n+1,3,6,6,d);dot(n+2,4,4,4,v);dot(n+3,5,2,2,l);break
+    case 20:dot(1,2+n,4,2,l);dot(6,7-n,5,2,d);dot(5,5,2,2,v);break
   }
   if(q<8){dot(3,2,4,6,v);dot(6,6,3,4,v);dot(3,2,2,3,'#ffffffaa')}
 }
@@ -513,6 +521,31 @@ function pick(r,hit,t){
   if(k>=4)for(const x of [-9,6])r(x,-32,3,5,metal)
   if(k===5){r(-6,-34,12,6,'#fffada');r(Math.round(Math.sin(t/350)*3)-2,-33,4,4,'#29132d')}
 }
+// Rasterize each pose once on the same integer grid as the miner.
+const poses=new Map()
+function pickFrame(hit,frame){
+  const key=tier(hit)*10+frame
+  if(poses.has(key))return poses.get(key)
+  const sprite=document.createElement('canvas')
+  sprite.width=sprite.height=76
+  const pen=sprite.getContext('2d'),parts=[]
+  pick((...part)=>parts.push(part),hit,frame*105)
+  const angle=[.45,.56,.76,1,1.27,1.54,1.75,1.93,2.01][frame]
+  const c=Math.cos(angle),sine=Math.sin(angle)
+  for(let y=-38;y<38;y++)for(let x=-38;x<38;x++){
+    const u=(x+.5)*c+(y+.5)*sine,v=(y+.5)*c-(x+.5)*sine
+    for(let i=parts.length-1;i>=0;i--){
+      const [a,b,w,h,color]=parts[i]
+      if(u>=a&&u<a+w&&v>=b&&v<b+h){
+        pen.fillStyle=color
+        pen.fillRect(x+38,y+38,1,1)
+        break
+      }
+    }
+  }
+  poses.set(key,sprite)
+  return sprite
+}
 ;
 // render
 
@@ -522,28 +555,59 @@ function pick(r,hit,t){
 
 const ctx=document.querySelector('canvas').getContext('2d')
 let last=0,impact=-500,broken=-500,scrollYMine=0,particles=[],labels=[]
-let current=layer()%colors.length,previous=current,transition=-500
+let current=rockIndex(layer()),previous=current,transition=-500
 function effect(hit){
   impact=performance.now()
   if(hit.meters){
     broken=impact
     scrollYMine=(scrollYMine+12*hit.meters)%1575600
   }
-  for(let i=0;i<(hit.meters?18:6);i++){
-    particles.push([108+Math.random()*12,177,Math.random()*5-2.5,-1-Math.random()*4,hit.meters&&i%2===0])
+  const count=hit.meters?14:5
+  for(let i=0;i<count;i++){
+    const chip=i%3!==0
+    particles.push([114,178,(Math.random()-.5)*5,-1.2-Math.random()*3.8,chip?colors[current]:i%2?'#ffcd54':'#fff4d6',chip?3:1])
   }
-  // One label per lane, even when the pick swings faster than the fade.
-  labels[0]=[impact,125,147,'−'+hit.damage,'#fff2dc']
-  if(hit.coins)labels[1]=[impact,54,123,'+'+hit.coins+' ◉','#ffcc57']
+  if(particles.length>64)particles.splice(0,particles.length-64)
+  labels[0]=[impact,119,'-'+hit.damage,false]
+  if(hit.coins)labels[1]=[impact,103,'+'+hit.coins,true]
+}
+const glyphs={
+  '0':'75557','1':'26227','2':'71747','3':'71717','4':'55711',
+  '5':'74717','6':'74757','7':'71122','8':'75757','9':'75717',
+  '+':'02720','-':'00700'
+}
+function label(t,[start,y,str,coin]){
+  const u=Math.max(0,(t-start)/510)
+  if(u>=1)return
+  const size=str.length>7?1:2
+  const width=(str.length*4-1)*size+(coin?10:0)
+  let x=90-Math.floor(width/2)
+  y-=Math.round(7*u)
+  ctx.globalAlpha=Math.min(1,4*(1-u))
+  r(x-2,y-2,width+4,size*5+4,'#110f22')
+  for(const char of str){
+    const rows=glyphs[char]
+    if(rows)for(let j=0;j<5;j++)for(let i=0;i<3;i++){
+      if(rows[j]&(4>>i))r(x+i*size,y+j*size,size,size,coin?'#ffcb51':'#fff4db')
+    }
+    x+=size*4
+  }
+  if(coin){
+    y+=size===2?1:-1
+    r(x+2,y,4,8,'#ce7426');r(x,y+2,8,4,'#ce7426')
+    r(x+1,y+1,6,5,'#ffbe32');r(x+2,y+1,2,4,'#fff2a1')
+  }
+  ctx.globalAlpha=1
 }
 function rockColor(t){
-  const next=layer()%colors.length
+  const next=rockIndex(layer())
   if(current!==next){previous=current;current=next;transition=t}
-  const u=Math.min(1,(t-transition)/440)
+  const u=Math.max(0,Math.min(1,(t-transition)/440))
+  const blend=u*u*(3-2*u)
   if(u>=1)return colors[current]
   const rgb=[1,3,5].map(i=>{
     const channel=k=>parseInt(colors[k].slice(i,i+2),16)
-    return Math.round(channel(previous)*(1-u)+channel(current)*u)
+    return Math.round(channel(previous)*(1-blend)+channel(current)*blend)
   })
   return 'rgb('+rgb.join(',')+')'
 }
@@ -553,12 +617,11 @@ function cracks(){
   const lines=[[[114,180],[111,184],[114,186],[109,190],[110,192]],[[112,185],[118,185],[121,188],[126,188]],[[111,188],[105,187],[101,190],[96,190]]]
   for(const [i,line] of lines.entries()){
     if(damage<i*.24)continue
-    ctx.beginPath()
-    ctx.moveTo(...line[0])
-    for(const point of line.slice(1,2+Math.floor(damage*4)))ctx.lineTo(...point)
-    ctx.lineWidth=damage>.7?2:1.2
-    ctx.strokeStyle='#271932'
-    ctx.stroke()
+    for(let j=1;j<Math.min(line.length,2+Math.floor(damage*4));j++){
+      const [x,y]=line[j-1],dx=line[j][0]-x,dy=line[j][1]-y
+      const steps=Math.max(Math.abs(dx),Math.abs(dy)),size=damage>.7?2:1
+      for(let k=0;k<=steps;k++)r(x+dx*k/steps,y+dy*k/steps,size,size,'#271932')
+    }
   }
 }
 
@@ -577,7 +640,8 @@ r(-W,230-H,W*2,H,['#110f22','#17102a','#081f29','#1b1624','#260f24'][zone])
 const shift=Math.round(scrollYMine-12*fall*fall)
 if(fall>.55)ctx.translate(Math.round(Math.sin(t/6)*fall),1)
 for(let i=0;i<30;i++){let x=i*47%180,y=(i*83+230-Math.floor(t/65)%230)%230;r(x,y,1,1,'#574558')}
-for(let row=Math.floor((230-H+shift)/12)-1;row<=16+Math.ceil(shift/12);row++)for(let j=-Math.ceil(W/24);j<15+Math.ceil(W/24);j++){
+const left=Math.floor((180-W)/24)-1,right=Math.ceil((180+W)/24)+1
+for(let row=Math.floor((230-H+shift)/12)-1;row<=Math.floor((179+shift)/12);row++)for(let j=left;j<right;j++){
 let q=((row*71+j*53)%101+101)%101,x=j*12,y=row*12-shift
 if(y<180&&j>1+q%2&&j<13-q%2)continue
 r(x,y,12,12,C);r(x,y,12,3,'#ffffff14');r(x+q%8,y+5,4,3,'#150c2566');r(x,y+10,10,2,'#140c2244');wall(r,x,y,q,current)}
@@ -593,16 +657,20 @@ r(-11,-9,9,10,D);r(3,-9,9,10,D);if(age>350)ctx.translate(0,Math.round(Math.sin(t
 r(-10,-24,20,19,'#317c96');r(-7,-23,3,13,T);r(4,-23,3,13,T);r(-11,-13,22,4,'#673635');r(-2,-13,5,4,Y)
 r(-10,-40,24,17,'#ef9962');r(-11,-34,6,9,'#9b503d');r(7,-35,3,t%3600<130?1:5,D);r(5,-26,9,3,D)
 r(-12,-47,25,10,Y);r(-8,-51,17,5,Y);r(-15,-41,32,5,'#ff8b21');r(5,-48,9,9,'#51404b');r(7,-46,5,5,'#fffcca')
-r(9,-21,10,7,'#ff9861');ctx.translate(18,-18);ctx.rotate(0.45+1.56*a+Math.sin(t/350)*.07);pick(r,s.hit,t);ctx.restore()
-particles=particles.filter(p=>{p[0]+=p[2]*dt;p[1]+=p[3]*dt;p[3]+=.28*dt;r(p[0],p[1],p[4]?4:2,p[4]?3:1,p[4]?(p[2]<0?C:'#b89486'):p[2]>0?Y:"#ffefe1");return p[1]<186})
-ctx.font='bold 9px monospace';ctx.textAlign='center'
-labels.forEach(([start,x,y,str,color])=>{
-let u=(t-start)/540
-if(u>=1)return
-ctx.globalAlpha=Math.min(1,2-2*u)
-ctx.strokeStyle=D;ctx.lineWidth=2;ctx.strokeText(str,x,y-19*u)
-ctx.fillStyle=color;ctx.fillText(str,x,y-19*u)
-})
+r(9,-21,10,7,'#ff9861')
+ctx.drawImage(pickFrame(s.hit,Math.round(a*8)),18-38,-18-38)
+r(15,-21,6,6,'#a65036');r(15,-21,5,4,'#ffb476')
+ctx.restore()
+let alive=0
+for(const p of particles){
+  p[0]+=p[2]*dt;p[1]+=p[3]*dt;p[3]+=.28*dt
+  if(p[1]>=181)continue
+  particles[alive++]=p
+  r(p[0],p[1],p[5],p[5],p[4])
+  if(p[5]>1)r(p[0],p[1],2,1,'#ffffff70')
+}
+particles.length=alive
+labels.forEach(item=>label(t,item))
 ctx.restore()
 requestAnimationFrame(draw)}
 
@@ -644,7 +712,7 @@ function ui(items=[]){
     note='✦ '+item[1]+(item[3]?'! · ':'! +10 ◉ · ')+item[2];until=Date.now()+3000}
   $('money').textContent='◉ '+fmt(s.c)
   $('depth').textContent=fmt(s.d)+' м'
-  $('rock').textContent=rocks[layer()%rocks.length].toUpperCase()
+  $('rock').textContent=rockName(layer()).toUpperCase()
   $('health').textContent=(life()-s.h)+' / '+life()+' HP'
   $('hp').max=life()
   $('hp').value=life()-s.h

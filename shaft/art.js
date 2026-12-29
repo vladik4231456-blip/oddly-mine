@@ -1,5 +1,5 @@
 // Palette, wall patterns and equipment are independent of game state.
-const veins=['#ffbb72','#99bfff','#ffcdac','#95cedd','#cf93ff','#51ffb2','#ffca45','#d897ff','#ffcede','#59c4ff','#bcc4df','#ff715e','#bbfbff','#ff942b','#ff78e4']
+const veins=['#ffbb72','#99bfff','#ffcdac','#95cedd','#cf93ff','#51ffb2','#ffca45','#d897ff','#ffcede','#59c4ff','#bcc4df','#ff715e','#bbfbff','#ff942b','#ff78e4','#91dfff','#ddacff','#ff72a7','#42efc5','#ffdc5e','#c38aff']
 export function wall(r,x,y,q,k){
   const v=veins[k],l='#ffffff38',d='#0a081d55'
   const dot=(a,b,w,h,c)=>r(x+a,y+b,w,h,c)
@@ -19,7 +19,13 @@ export function wall(r,x,y,q,k){
     case 11:for(let i=0;i<3;i++)dot(1+3*i,2+i*2,3,2,n===i?v:d);break
     case 12:dot(n,0,2,8,l);dot(n+2,7,3,2,l);dot(n+5,9,2,3,d);break
     case 13:for(let i=0;i<6;i++)dot(3+Math.abs(n-i),2*i,2,2,q%3?d:v);break
-    case 14:dot(n+2,6,5,1,l);dot(n+4,4,1,5,l);dot(10,2,1,1,v)
+    case 14:dot(n+2,6,5,1,l);dot(n+4,4,1,5,l);dot(10,2,1,1,v);break
+    case 15:dot(n,3,1,1,v);dot(9-n,7,2,2,l);break
+    case 16:for(let i=0;i<4;i++)dot(n+i,8-i*2,4,2,i===3?v:d);break
+    case 17:for(let i=0;i<6;i++)dot(i*2,2+Math.abs(i-n),2,1,q%3?l:v);break
+    case 18:dot(1,n,9,6,d);dot(3,n+1,5,1,l);dot(7,n+4,2,1,v);break
+    case 19:dot(n+1,3,6,6,d);dot(n+2,4,4,4,v);dot(n+3,5,2,2,l);break
+    case 20:dot(1,2+n,4,2,l);dot(6,7-n,5,2,d);dot(5,5,2,2,v);break
   }
   if(q<8){dot(3,2,4,6,v);dot(6,6,3,4,v);dot(3,2,2,3,'#ffffffaa')}
 }
@@ -34,4 +40,29 @@ export function pick(r,hit,t){
   if(k>=3)r(-2,-27,4,4,metal)
   if(k>=4)for(const x of [-9,6])r(x,-32,3,5,metal)
   if(k===5){r(-6,-34,12,6,'#fffada');r(Math.round(Math.sin(t/350)*3)-2,-33,4,4,'#29132d')}
+}
+// Rasterize each pose once on the same integer grid as the miner.
+const poses=new Map()
+export function pickFrame(hit,frame){
+  const key=tier(hit)*10+frame
+  if(poses.has(key))return poses.get(key)
+  const sprite=document.createElement('canvas')
+  sprite.width=sprite.height=76
+  const pen=sprite.getContext('2d'),parts=[]
+  pick((...part)=>parts.push(part),hit,frame*105)
+  const angle=[.45,.56,.76,1,1.27,1.54,1.75,1.93,2.01][frame]
+  const c=Math.cos(angle),sine=Math.sin(angle)
+  for(let y=-38;y<38;y++)for(let x=-38;x<38;x++){
+    const u=(x+.5)*c+(y+.5)*sine,v=(y+.5)*c-(x+.5)*sine
+    for(let i=parts.length-1;i>=0;i--){
+      const [a,b,w,h,color]=parts[i]
+      if(u>=a&&u<a+w&&v>=b&&v<b+h){
+        pen.fillStyle=color
+        pen.fillRect(x+38,y+38,1,1)
+        break
+      }
+    }
+  }
+  poses.set(key,sprite)
+  return sprite
 }
