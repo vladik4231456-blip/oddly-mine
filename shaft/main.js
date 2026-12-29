@@ -1,6 +1,6 @@
 import {boardClick} from './board.js'
 import {network,online} from './platform.js'
-import {connect,enqueue} from './cloud.js'
+import {connect,enqueue,markSummarySeen} from './cloud.js'
 import {ready,testing} from './platform.js'
 import {applyLab,labAction} from './lab.js'
 import {repeatMs} from './config.js'
@@ -17,6 +17,7 @@ function refresh(){
   if(s.pending){
     stop()
     show(5)
+    markSummarySeen()
     s.pending=false
     save()
     ui()

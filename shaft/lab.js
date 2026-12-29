@@ -1,9 +1,9 @@
 import {testing} from './platform.js'
-import {s,save,resetLab,sync} from './save.js'
+import {s,save,resetLab,sync,earnedFromUpgrades} from './save.js'
 
 export function controls(){
   if(!testing)return ''
-  return '<small>Отдельное сохранение · v0.8</small>'+
+  return '<small>Отдельное тестовое сохранение</small>'+
   '<form id="settings">'+
   '<label>Бесконечная энергия<input name="infinite" type="checkbox" '+(s.infinite?'checked':'')+'></label>'+
   '<label>Удержание<input name="auto" type="checkbox" '+(s.auto?'checked':'')+'></label>'+
@@ -22,6 +22,7 @@ export function applyLab(form){
   s.best=Math.max(s.best,s.d)
   s.auto=Number(fields.auto.checked)
   s.infinite=fields.infinite.checked
+  s.earned=earnedFromUpgrades(s)
   s.e=s.max
   save()
   return true

@@ -79,17 +79,17 @@ function empty(){
 }
 function results(){
   const a=s.summary
-  return '<i>Сезон '+a.number+' завершён</i>'+card('Глубина',a.depth+' м')+card('Осталось монет',a.coins+' ◉')+card('Урон кирки',a.hit)+card('Лимит энергии',a.max)+(a.place?card('Место в группе',a.place)+card('Новая лига',leagues[s.league]):'')+'<p>Коллекция и рекорд сохранены.</p><button class="action" data-close>В шахту</button>'
+  return '<i>Сезон '+a.number+' завершён</i>'+card('Глубина',a.depth+' м')+(a.earned!=null?card('Заработано монет',fmt(a.earned)+' ◉'):'')+card('Осталось монет',fmt(a.coins)+' ◉')+card('Урон кирки',a.hit)+card('Лимит энергии',a.max)+(a.place?card('Место в группе',a.place+(a.groupSize?' / '+a.groupSize:''))+card('Лига',leagues[a.league]+' → '+leagues[a.nextLeague||s.league])+card('Итог',a.nextLeague>a.league?'Повышение':a.nextLeague<a.league?'Понижение':'Лига сохранена'):'')+'<p>Коллекция и рекорд сохранены.</p><button class="action" data-close>В шахту</button>'
 }
 function profilePanel(){
   const identity='<div class="identity"><span class="face" id="portrait"></span><strong id="nickname"></strong></div>'
   return identity+(online?'<small>Имя и фото Telegram видны другим игрокам</small>'+
     action(8,leagues[s.league]+' · группа №'+s.group+' · место '+s.place):'')+
     '<h3>Сезон '+seasonNo(s.week)+'</h3>'+
-    card('Глубина',fmt(s.d)+' м')+card('Баланс',fmt(s.c)+' ◉')+
+    card('Глубина',fmt(s.d)+' м')+card('Баланс',fmt(s.c)+' ◉')+card('Заработано за сезон',fmt(s.earned)+' ◉')+
     card('Урон кирки',fmt(s.hit))+card('Лимит энергии',fmt(s.max)+' ϟ')+
     '<h3>За всё время</h3>'+card('Рекорд',fmt(s.best)+' м')+
-    card('Добыто монет',fmt(s.all)+' ◉')+card('Находки',collected(s)+' / '+finds.length)+
+    card('Добыто монет',fmt(s.all)+' ◉')+card('Находки',collected(s)+' / '+finds.length)+card('Завершено сезонов',fmt(s.seasons||0))+(online?card('Лучшая лига',leagues[s.bestLeague||s.league])+card('Лучшее место в группе',s.bestPlace??'—'):'')+
     (online?action(9,'Друзья · '+s.bonus/20+' приглашено · +'+s.bonus+' ϟ'):'')+action(2,'Мои рекорды')
 }
 export function playerIcon(b=$('player')){

@@ -26,6 +26,7 @@ export function mine(){
   }
   s.c+=result.coins
   s.all+=result.coins
+  s.earned=(s.earned||0)+result.coins
   save()
   return result
 }

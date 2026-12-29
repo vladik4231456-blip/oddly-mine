@@ -5,6 +5,21 @@ import {mine,purchase} from './game.js'
 
 let queue=[],rev=0,busy=false,notify=()=>{},timer,after=0,loaded=false
 const key='mine.pending.'+account
+let shownSummary=null
+const summaryKey=n=>'mine.summary.'+account+'.'+n
+function summarySeen(n){
+  if(shownSummary===n)return true
+  try{return localStorage.getItem(summaryKey(n))==='1'}catch{return false}
+}
+export function markSummarySeen(){
+  if(!online||!s.summary)return
+  shownSummary=s.summary.number
+  try{localStorage.setItem(summaryKey(shownSummary),'1')}catch{}
+  if(!busy)schedule(0)
+}
+function ackArgs(){
+  return s.summary?.seen===false&&summarySeen(s.summary.number)?{n:s.summary.number,idx:91}:{}
+}
 function persist(){
   if(!account)return
   try{
@@ -43,7 +58,7 @@ export async function flush(){
   try{
     let data
     try{
-      data=await request(turn?.cmd||'read',turn||{})
+      data=await request(turn?.cmd||'read',turn||ackArgs())
     }catch(error){
       network.ready=false
       network.message=failure(error)
@@ -77,14 +92,12 @@ export async function flush(){
     Object.assign(s,data.state)
     replay()
     persist()
-    if(s.summary){
-      const k='mine.summary.'+s.summary.number
-      try{if(!sessionStorage.getItem(k)){s.pending=true;sessionStorage.setItem(k,'1')}}catch{}
-    }
+    if(s.summary&&!s.summary.seen&&!summarySeen(s.summary.number))s.pending=true
+    else s.pending=false
     notify(changed)
   }finally{
     busy=false
-    schedule(!network.ready?3500:queue.length?0:network.message?1800:30000)
+    schedule(!network.ready?3500:queue.length||ackArgs().idx?0:network.message?1800:30000)
   }
 }
 export function connect(fn){

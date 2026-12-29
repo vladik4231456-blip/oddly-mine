@@ -53,7 +53,7 @@ const rocks=['Земля','Сланец','Гранит','Базальт','Обс
 const rockIndex=n=>n<rocks.length?n:15+(n-15)%(rocks.length-15)
 const rockName=n=>rocks[rockIndex(n)]+(n<rocks.length?'':' · '+(1+Math.floor((n-15)/(rocks.length-15))))
 const colors=['#854938','#484668','#704b60','#384458','#573c70','#18564e','#8d4a20','#56318a','#905973','#25458a','#303245','#802f41','#346383','#632537','#342350','#284575','#483257','#752c59','#132e42','#854127','#362060']
-const fresh=()=>({d:0,e:500,max:500,hit:1,auto:0,c:0,h:0})
+const fresh=()=>({d:0,e:500,max:500,hit:1,auto:0,c:0,h:0,earned:0})
 const prices=s=>[10*s.hit*s.hit,40+(s.max-500-(s.bonus||0))*2,35]
 const repeatMs=155
 const period=21600000
@@ -83,9 +83,18 @@ const seasonNo=w=>w-week(firstMonday)+1
 const refill=t=>(slot(t)+1)*period-moscow-t
 const remaining=t=>((week(t)+1)*28-12)*period-moscow-t
 let local=true
-const initial=()=>({...fresh(),...(testing?{infinite:true,auto:1}:{}),best:0,all:0,found:[],week:week(Date.now()),slot:slot(Date.now())})
+const initial=()=>({...fresh(),...(testing?{infinite:true,auto:1}:{}),best:0,all:0,seasons:0,found:[],week:week(Date.now()),slot:slot(Date.now())})
 const s=initial()
-if(!online)try {Object.assign(s,repository.load())} catch {local=false}
+// Legacy local saves predate the earned statistic.
+function earnedFromUpgrades(p){
+  const k=p.hit-1,m=(p.max-500-(p.bonus||0))/50
+  return p.c+10*k*(k+1)*(2*k+1)/6+m*(40+50*(m-1))+35*p.auto
+}
+if(!online)try {
+  const stored=repository.load()
+  Object.assign(s,stored)
+  if(stored&&stored.earned==null)s.earned=earnedFromUpgrades(s)
+} catch {local=false}
 function save(){
   if(online)return
   try {repository.persist(s)} catch {local=false}
@@ -101,8 +110,9 @@ function sync(t=Date.now(),force=false){
   const simulate=testing&&force
   if(!simulate&&s.slot===slot(t)&&s.week===week(t))return false
   if(simulate||s.week!==week(t)){
-    s.summary={number:seasonNo(s.week),depth:s.d,coins:s.c,hit:s.hit,max:s.max}
+    s.summary={number:seasonNo(s.week),depth:s.d,coins:s.c,earned:s.earned,hit:s.hit,max:s.max}
     s.pending=true
+    s.seasons++
     Object.assign(s,fresh(),{week:week(t)})
   }
   s.e=s.max
@@ -141,6 +151,7 @@ function mine(){
   }
   s.c+=result.coins
   s.all+=result.coins
+  s.earned=(s.earned||0)+result.coins
   save()
   return result
 }
@@ -209,6 +220,21 @@ function failure(e){
 
 let queue=[],rev=0,busy=false,notify=()=>{},timer,after=0,loaded=false
 const key='mine.pending.'+account
+let shownSummary=null
+const summaryKey=n=>'mine.summary.'+account+'.'+n
+function summarySeen(n){
+  if(shownSummary===n)return true
+  try{return localStorage.getItem(summaryKey(n))==='1'}catch{return false}
+}
+function markSummarySeen(){
+  if(!online||!s.summary)return
+  shownSummary=s.summary.number
+  try{localStorage.setItem(summaryKey(shownSummary),'1')}catch{}
+  if(!busy)schedule(0)
+}
+function ackArgs(){
+  return s.summary?.seen===false&&summarySeen(s.summary.number)?{n:s.summary.number,idx:91}:{}
+}
 function persist(){
   if(!account)return
   try{
@@ -247,7 +273,7 @@ async function flush(){
   try{
     let data
     try{
-      data=await request(turn?.cmd||'read',turn||{})
+      data=await request(turn?.cmd||'read',turn||ackArgs())
     }catch(error){
       network.ready=false
       network.message=failure(error)
@@ -281,14 +307,12 @@ async function flush(){
     Object.assign(s,data.state)
     replay()
     persist()
-    if(s.summary){
-      const k='mine.summary.'+s.summary.number
-      try{if(!sessionStorage.getItem(k)){s.pending=true;sessionStorage.setItem(k,'1')}}catch{}
-    }
+    if(s.summary&&!s.summary.seen&&!summarySeen(s.summary.number))s.pending=true
+    else s.pending=false
     notify(changed)
   }finally{
     busy=false
-    schedule(!network.ready?3500:queue.length?0:network.message?1800:30000)
+    schedule(!network.ready?3500:queue.length||ackArgs().idx?0:network.message?1800:30000)
   }
 }
 function connect(fn){
@@ -401,7 +425,7 @@ function boardClick(d){
 
 function controls(){
   if(!testing)return ''
-  return '<small>Отдельное сохранение · v0.8</small>'+
+  return '<small>Отдельное тестовое сохранение</small>'+
   '<form id="settings">'+
   '<label>Бесконечная энергия<input name="infinite" type="checkbox" '+(s.infinite?'checked':'')+'></label>'+
   '<label>Удержание<input name="auto" type="checkbox" '+(s.auto?'checked':'')+'></label>'+
@@ -420,6 +444,7 @@ function applyLab(form){
   s.best=Math.max(s.best,s.d)
   s.auto=Number(fields.auto.checked)
   s.infinite=fields.infinite.checked
+  s.earned=earnedFromUpgrades(s)
   s.e=s.max
   save()
   return true
@@ -546,6 +571,7 @@ function pickFrame(hit,frame){
   poses.set(key,sprite)
   return sprite
 }
+
 ;
 // render
 
@@ -757,17 +783,17 @@ function empty(){
 }
 function results(){
   const a=s.summary
-  return '<i>Сезон '+a.number+' завершён</i>'+card('Глубина',a.depth+' м')+card('Осталось монет',a.coins+' ◉')+card('Урон кирки',a.hit)+card('Лимит энергии',a.max)+(a.place?card('Место в группе',a.place)+card('Новая лига',leagues[s.league]):'')+'<p>Коллекция и рекорд сохранены.</p><button class="action" data-close>В шахту</button>'
+  return '<i>Сезон '+a.number+' завершён</i>'+card('Глубина',a.depth+' м')+(a.earned!=null?card('Заработано монет',fmt(a.earned)+' ◉'):'')+card('Осталось монет',fmt(a.coins)+' ◉')+card('Урон кирки',a.hit)+card('Лимит энергии',a.max)+(a.place?card('Место в группе',a.place+(a.groupSize?' / '+a.groupSize:''))+card('Лига',leagues[a.league]+' → '+leagues[a.nextLeague||s.league])+card('Итог',a.nextLeague>a.league?'Повышение':a.nextLeague<a.league?'Понижение':'Лига сохранена'):'')+'<p>Коллекция и рекорд сохранены.</p><button class="action" data-close>В шахту</button>'
 }
 function profilePanel(){
   const identity='<div class="identity"><span class="face" id="portrait"></span><strong id="nickname"></strong></div>'
   return identity+(online?'<small>Имя и фото Telegram видны другим игрокам</small>'+
     action(8,leagues[s.league]+' · группа №'+s.group+' · место '+s.place):'')+
     '<h3>Сезон '+seasonNo(s.week)+'</h3>'+
-    card('Глубина',fmt(s.d)+' м')+card('Баланс',fmt(s.c)+' ◉')+
+    card('Глубина',fmt(s.d)+' м')+card('Баланс',fmt(s.c)+' ◉')+card('Заработано за сезон',fmt(s.earned)+' ◉')+
     card('Урон кирки',fmt(s.hit))+card('Лимит энергии',fmt(s.max)+' ϟ')+
     '<h3>За всё время</h3>'+card('Рекорд',fmt(s.best)+' м')+
-    card('Добыто монет',fmt(s.all)+' ◉')+card('Находки',collected(s)+' / '+finds.length)+
+    card('Добыто монет',fmt(s.all)+' ◉')+card('Находки',collected(s)+' / '+finds.length)+card('Завершено сезонов',fmt(s.seasons||0))+(online?card('Лучшая лига',leagues[s.bestLeague||s.league])+card('Лучшее место в группе',s.bestPlace??'—'):'')+
     (online?action(9,'Друзья · '+s.bonus/20+' приглашено · +'+s.bonus+' ϟ'):'')+action(2,'Мои рекорды')
 }
 function playerIcon(b=$('player')){
@@ -824,6 +850,7 @@ function refresh(){
   if(s.pending){
     stop()
     show(5)
+    markSummarySeen()
     s.pending=false
     save()
     ui()
