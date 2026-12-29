@@ -1,0 +1,842 @@
+// platform
+const testing=window.location.pathname.endsWith('/test.html')
+const tg=testing?null:window.Telegram?.WebApp
+const user=tg?.initDataUnsafe?.user
+// Display only. Never use these fields for permissions or server identity.
+const profile={
+  name:String(user?.first_name|| (testing?'Тестировщик':'Гость')).slice(0,40),
+  avatar:/^https:\/\//i.test(user?.photo_url||'')?user.photo_url:'',
+  source:testing?'Тестовый профиль':tg?'Telegram':'Браузер'
+}
+function ready(){
+  if(!tg)return
+  tg.ready()
+  tg.expand()
+  if(tg.isVersionAtLeast?.('7.7'))tg.disableVerticalSwipes?.()
+  if(!tg.isVersionAtLeast?.('8.0'))return
+  const b=document.getElementById('screenMode')
+  if(!b)return
+  b.hidden=false
+  const update=()=>{
+    b.textContent=tg.isFullscreen?'↙':'⛶'
+    b.setAttribute('aria-label',tg.isFullscreen?'Выйти из полного экрана':'На весь экран')
+  }
+  tg.onEvent('fullscreenChanged',update)
+  tg.onEvent('fullscreenFailed',update)
+  tg.setHeaderColor('#19192e')
+  b.onclick=()=>tg.isFullscreen?tg.exitFullscreen():tg.requestFullscreen()
+  update()
+  if(!tg.isFullscreen)try{tg.requestFullscreen()}catch{update()}
+}
+
+const online=!!tg?.initData&&!testing
+const initData=tg?.initData||''
+const network={ready:!online,message:online?'Подключение…':'',offset:0}
+
+const account=user?.id||null
+
+;
+// config
+const finds=[[5,'Каменный пельмень','Варить ещё 65 миллионов лет.'],[12,'Пульт','Вот он где.'],[25,'Шахтёр','Он копает вверх.'],[50,'Холодильник','Внутри светло. Снаружи 400 градусов.'],[100,'Остановка','Автобус ушёл в меловом периоде.'],[200,'Древний ноутбук','Обновление 97%.'],[500,'Розетка','Заземление идеальное.'],[1000,'Сервер игры','Кирку убери.'],
+[8,'Левый носок','Правый всё ещё в стиралке.',true],
+[18,'Чайник','Накипь старше динозавров.',true],
+[36,'Кактус','Просил место у окна.',true],
+[75,'Роутер','Все полоски. Интернета нет.',true],
+[150,'Ключ на 10','Теперь пропала гайка.',true],
+[350,'Лифт','Едет только вниз.',true],
+[750,'Кассета','На стороне Б записана тишина.',true],
+[1500,'Табличка «Дно»','Стрелка указывает ниже.',true]
+].map((item,i)=>[...item.slice(0,3),!!item[3],i+5]).sort((a,b)=>a[0]-b[0])
+const collected=s=>s.found.length+extras(s.best)
+const extras=best=>finds.filter(([d,,,extra])=>extra&&best>=d).length
+const rocks=['Земля','Сланец','Гранит','Базальт','Обсидиан','Малахит','Янтарь','Аметист','Каменная соль','Лазурит','Магнетит','Киноварь','Лёд','Магма','Космолит']
+const colors=['#854938','#484668','#704b60','#384458','#573c70','#18564e','#8d4a20','#56318a','#905973','#25458a','#303245','#802f41','#346383','#632537','#342350']
+const fresh=()=>({d:0,e:500,max:500,hit:1,auto:0,c:0,h:0})
+const prices=s=>[10*s.hit*s.hit,40+(s.max-500-(s.bonus||0))*2,35]
+const repeatMs=155
+const period=21600000
+const moscow=10800000
+const firstMonday=Date.parse('2026-12-28T00:00:00+03:00')
+
+;
+// repository
+
+
+// The test build never reads or writes the player's storageKey.
+const storageKey=testing?'oddly.mine.lab.04':'oddly.mine.01'
+const repository={
+  load(){return JSON.parse(localStorage.getItem(storageKey))},
+  persist(state){localStorage.setItem(storageKey,JSON.stringify(state))}
+}
+
+;
+// save
+
+
+
+
+const slot=t=>Math.floor((t+moscow)/period)
+const week=t=>Math.floor((slot(t)+12)/28)
+const seasonNo=w=>w-week(firstMonday)+1
+const refill=t=>(slot(t)+1)*period-moscow-t
+const remaining=t=>((week(t)+1)*28-12)*period-moscow-t
+let local=true
+const initial=()=>({...fresh(),...(testing?{infinite:true,auto:1}:{}),best:0,all:0,found:[],week:week(Date.now()),slot:slot(Date.now())})
+const s=initial()
+if(!online)try {Object.assign(s,repository.load())} catch {local=false}
+function save(){
+  if(online)return
+  try {repository.persist(s)} catch {local=false}
+}
+function resetLab(){
+  if(!testing)return
+  for(const field of Object.keys(s))delete s[field]
+  Object.assign(s,initial())
+  save()
+}
+function sync(t=Date.now(),force=false){
+  if(online)return false
+  const simulate=testing&&force
+  if(!simulate&&s.slot===slot(t)&&s.week===week(t))return false
+  if(simulate||s.week!==week(t)){
+    s.summary={number:seasonNo(s.week),depth:s.d,coins:s.c,hit:s.hit,max:s.max}
+    s.pending=true
+    Object.assign(s,fresh(),{week:week(t)})
+  }
+  s.e=s.max
+  s.slot=slot(t)
+  save()
+  return true
+}
+
+;
+// game
+
+
+
+
+const layer=()=>Math.floor(s.d/20)
+const life=()=>3+layer()*3
+function mine(){
+  if(!s.e)return null
+  const result={damage:s.hit,coins:0,meters:0,items:[]}
+  if(!(testing&&s.infinite))s.e--
+  s.h+=s.hit
+  while(s.h>=life()){
+    result.coins+=2+layer()
+    result.meters++
+    s.h-=life()
+    s.d++
+    const record=s.d>s.best
+    s.best=Math.max(s.best,s.d)
+    const item=finds.find(a=>a[0]===s.d)
+    if(item?.[3]){if(record)result.items.push(item)}
+    else if(item&&!s.found.includes(s.d)){
+      s.found.push(s.d)
+      result.items.push(item)
+      result.coins+=10
+    }
+  }
+  s.c+=result.coins
+  s.all+=result.coins
+  save()
+  return result
+}
+
+function quote(i,amount){
+  const copy={...s}
+  let count=0,cost=0
+  const limit=i===2?1:amount
+  while(count<limit){
+    const p=prices(copy)[i]
+    if(amount===Infinity&&cost+p>s.c&&count)break
+    cost+=p
+    count++
+    if(i===0)copy.hit++
+    if(i===1)copy.max+=50
+    if(cost>s.c&&amount===Infinity)break
+  }
+  return {count,cost}
+}
+function purchase(i,amount=1){
+  if(![0,1,2].includes(i)||!Number.isInteger(amount)||amount<1||amount>100000)return false
+  const {cost,count}=quote(i,amount)
+  if(s.c<cost||(i===2&&s.auto))return false
+  s.c-=cost
+  if(i===0)s.hit+=count
+  if(i===1){s.max+=50*count;s.e+=50*count}
+  if(i===2)s.auto=1
+  save()
+  return true
+}
+
+;
+// api
+
+
+async function request(cmd,{n=0,idx=0,expected=0}={}){
+  const controller=new AbortController()
+  const cancel=setTimeout(()=>controller.abort(),9000)
+  try{
+    const r=await fetch('https://fjaqjrrbdimdksaerher.supabase.co/functions/v1/mine',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({cmd,n,idx,expected,initData}),signal:controller.signal,keepalive:true
+    })
+    if(!r.ok)throw Error(String(r.status))
+    const data=await r.json()
+    if(cmd==='friends'){
+      if(!Number.isSafeInteger(data?.bonus)||data.bonus<0||!Array.isArray(data.names))throw Error('format')
+    }else if(cmd==='board'){
+      if(!data?.self||!Array.isArray(data.rows))throw Error('format')
+    }else if(!data?.state||!Number.isSafeInteger(data.rev)||!Number.isFinite(data.time))throw Error('format')
+    return data
+  }finally{clearTimeout(cancel)}
+}
+function failure(e){
+  if(e.message==='401')return 'Переоткрой игру в Telegram'
+  if(e.message==='format'||e instanceof SyntaxError)return 'Сервер вернул неполные данные'
+  if(/^\d+$/.test(e.message))return 'Ошибка сервера · '+e.message
+  return 'Нет связи'
+}
+;
+// cloud
+
+
+
+
+
+let queue=[],rev=0,busy=false,notify=()=>{},timer,after=0,loaded=false
+const key='mine.pending.'+account
+function persist(){
+  if(!account)return
+  try{
+    if(queue.length)localStorage.setItem(key,JSON.stringify(queue))
+    else localStorage.removeItem(key)
+  }catch{}
+}
+function schedule(ms){
+  clearTimeout(timer)
+  timer=setTimeout(flush,ms)
+}
+function enqueue(cmd,n=1,idx=0){
+  if(!online)return
+  const last=queue.at(-1)
+  if(cmd==='dig'&&last?.cmd==='dig'&&last.expected==null&&last.n<24)last.n++
+  else queue.push({cmd,n,idx,week:s.week,slot:s.slot})
+  persist()
+  if(!busy&&(queue.length===1&&queue[0].n===1||cmd==='buy'))schedule(cmd==='buy'?0:420)
+}
+function replay(){
+  queue=queue.filter(a=>{
+    if(a.week!==s.week||a.slot!==s.slot||!Number.isSafeInteger(a.n)||a.n<1)return false
+    if(a.cmd==='buy')return purchase(a.idx,a.n)
+    if(a.cmd!=='dig'||a.n>24)return false
+    a.n=Math.min(a.n,s.e)
+    for(let i=0;i<a.n;i++)mine()
+    return a.n>0
+  })
+}
+async function flush(){
+  if(!online||busy||document.hidden&&!queue.length)return
+  if(Date.now()<after){schedule(after-Date.now());return}
+  busy=true
+  const turn=loaded?queue[0]:null
+  if(turn){turn.expected??=rev;persist()}
+  try{
+    let data
+    try{
+      data=await request(turn?.cmd||'read',turn||{})
+    }catch(error){
+      network.ready=false
+      network.message=failure(error)
+      notify(false)
+      return
+    }
+    const changed=s.place!==data.state.place||rev!==data.rev||s.bonus!==data.state.bonus
+    rev=data.rev
+    network.offset=data.time-Date.now()
+    network.ready=true
+    network.message=''
+    if(!loaded){
+      loaded=true
+      try{
+        const saved=account&&JSON.parse(localStorage.getItem(key))
+        if(Array.isArray(saved)&&saved.every(a=>a&&typeof a==='object'))queue=saved
+      }catch{}
+      // An in-flight command can already have committed before the app closed.
+      if(queue[0]?.expected!=null&&queue[0].expected!==rev)queue.shift()
+    }else if(turn){
+      if(data.status==='slow'){
+        after=Date.now()+Math.ceil(turn.n*1000/12)+100
+        network.message='Синхронизация…'
+      }else{
+        // A stale revision can acknowledge a lost response. Never replay that
+        // ambiguous command against a newer revision or discard its successors.
+        queue.shift()
+        if(data.status!=='ok')network.message='Сверяем прогресс…'
+      }
+    }
+    Object.assign(s,data.state)
+    replay()
+    persist()
+    if(s.summary){
+      const k='mine.summary.'+s.summary.number
+      try{if(!sessionStorage.getItem(k)){s.pending=true;sessionStorage.setItem(k,'1')}}catch{}
+    }
+    notify(changed)
+  }finally{
+    busy=false
+    schedule(!network.ready?3500:queue.length?0:network.message?1800:30000)
+  }
+}
+function connect(fn){
+  if(!online)return
+  notify=fn
+  document.addEventListener('visibilitychange',flush)
+  window.addEventListener('online',flush)
+  flush()
+}
+;
+// icons
+const paths=[
+'M1 2h8v2h3v2h2v3h1v5h-2v-3h-2V9H9v2H7v2H5v2H1v-3h2v-2h2V8h2V6H5V4H1z',
+'M1 5h14v4H9V7H7v2H1zM1 10h6v2h2v-2h6v5H1zM3 2h10v2H3z',
+'M1 2h14v6h-2v2h-3v2h2v2H4v-2h2v-2H3V8H1zM3 4v3h2V4zm8 0v3h2V4z',
+'M8 0h5L9 6h5L5 16l2-7H2z','M6 1h3v7h1V5h2v2h2v6h-2v2H5v-2H3v-2H1V8h3v2h2z',
+'M1 8h2V5h3V3h5v2h2v3h2v4h-2v2H3v-2H1zM5 7v2h2V7zm4-1v2h2V6z',
+'M5 0h6v16H5zM7 2v2h2V2zm0 5v2h2V7zm0 4v2h2v-2z',
+'M2 4h3V1h6v3h3v4h2v2H0V8h2zM3 11h10v4H3zM6 4v3h4V4z',
+'M3 0h10v6H3zM3 7h10v9H3zM5 8v4h1V8z',
+'M2 1h12v10H9v5H7v-5H2zM4 3v5h8V3z',
+'M2 2h12v10H2zM4 4v6h8V4zM0 13h16v2H0z',
+'M1 1h14v14H1zM4 6v4h2V6zm6 0v4h2V6z',
+'M1 1h14v4H1zm0 5h14v4H1zm0 5h14v4H1zM3 2v2h2V2zm0 5v2h2V7zm0 5v2h2v-2z']
+paths.push(
+'M6 1h7v10h-2v2H8v2H2v-5h2V8h2zM7 3v1h5V3z',
+'M5 2h6v2h2v9H4V9L0 5h4v1h1zM13 5h3v6h-3z',
+'M7 1h3v10h2V6h3v6h-5v3H7v-5H2V4h3v4h2z',
+'M1 2h2v8h10V2h2v13H1zM4 12v1h2v-1zm5 0v1h2v-1z',
+'M8 0h2v4h3V0h2v6h-2v2h-3l-7 8-3-3 8-8z',
+'M1 1h14v14H1zM3 5v9h4V5zm6 0v9h4V5zM6 2v2h4V2z',
+'M0 2h16v12H0zM2 5v4h12V5zm2 1h2v2H4zm6 0h2v2h-2zM4 11v2h8v-2z',
+'M1 1h14v10H9v5H7v-5H1zM7 2v4H4l4 4 4-4H9V2z')
+function icon(i){return '<svg aria-hidden="true" viewBox="0 0 16 16"><path fill="currentColor" fill-rule="evenodd" d="'+paths[i]+'"/></svg>'}
+
+;
+// board
+
+document.addEventListener('error',e=>{
+  const img=e.target
+  if(!img.matches?.('img.face'))return
+  const badge=document.createElement('span')
+  badge.className='face'
+  badge.textContent=img.alt||'◆'
+  img.replaceWith(badge)
+},true)
+
+
+const leagues=['','Деревянная','Бронзовая','Серебряная','Золотая','Алмазная']
+const rankTabs=['Группа','Сезон','Рекорд','Монеты']
+const format=n=>Number(n).toLocaleString('ru-RU')
+let tab=0,offset=0,serial=0,board
+const button=(key,value,label)=>'<button data-'+key+'="'+value+'">'+label+'</button>'
+const escapeName=name=>name.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+function avatar(row){
+  if(!row.avatar||!/^https:\/\/[a-z0-9.-]+\/[a-z0-9_./?=&%-]+$/i.test(row.avatar))return '<span class="face">'+escapeName(Array.from(row.name)[0]||'◆')+'</span>'
+  return '<img class="face" alt="'+escapeName(Array.from(row.name)[0]||'◆').replaceAll('"','&quot;')+'" referrerpolicy="no-referrer" src="'+row.avatar+'">'
+}
+function render(){
+  const root=document.getElementById('standings')
+  if(!root||!board)return
+  const {count,up,down,rows,self,league,group}=board
+  const value=r=>format(tab===3?r.coins:tab===2?r.best:r.depth)+(tab===3?' ◉':' м')
+  const row=(r,i)=>{
+    const zone=tab===0?(r.rank<=up&&r.depth>0?'rise':r.rank>count-down?'drop':''):''
+    return '<button class="racer '+zone+(r.self?' own':'')+'" data-racer="'+i+'"><span>'+r.rank+(zone==='rise'?'↑':zone==='drop'?'↓':'')+'</span>'+avatar(r)+'<span class="who">'+escapeName(r.name)+(r.self?' · ты':'')+'</span><b>'+value(r)+'</b></button>'
+  }
+  root.innerHTML='<div class="switches">'+rankTabs.map((t,i)=>'<button data-tab="'+i+'" aria-pressed="'+(i===tab)+'">'+t+'</button>').join('')+'</div>'+
+    (tab===0?'<i>'+leagues[league]+' лига · №'+group+'</i><p><small>Игроков '+count+' / 30 · ↑ '+up+' · ↓ '+down+'<br>Для повышения нужен хотя бы 1 м. При равной глубине выше тот, кто раньше закончил копать.</small></p>':'<small>Все лиги · '+['','Глубина за неделю','Лучшая глубина','Всего добыто'][tab]+'</small>')+
+    '<div class="myrank">Твоё место · №'+self.rank+' из '+count+'<b>'+value(self)+'</b></div>'+
+    (!rows.some(r=>r.self)?row(self,-1):'')+rows.map((r,i)=>{
+      const label=tab!==0?'':r.rank===1&&up?'↑ Повышение от 1 м':down&&r.rank===count-down+1?'↓ Понижение':up&&r.rank===up+1?'Остаются в лиге':''
+      return (label?'<div class="zone">'+label+'</div>':'')+row(r,i)
+    }).join('')+
+    '<div class="row">'+(offset?button('page',offset-30,'← Назад'):'')+(offset+30<count?button('page',offset+30,'Дальше →'):'')+'</div>'+
+    '<button class="action" data-page="'+offset+'">Обновить</button>'
+}
+function inspect(index){
+  const r=index<0?board.self:board.rows[index]
+  document.getElementById('standings').innerHTML=button('backrank',0,'← К таблице')+
+    '<h3>'+avatar(r)+' '+escapeName(r.name)+'</h3><i>'+leagues[r.league]+' лига</i>'+
+    [['За неделю',format(r.depth)+' м'],['Рекорд',format(r.best)+' м'],['Добыто',format(r.coins)+' ◉'],['Находки',(r.found+extras(r.best))+' / '+finds.length]].map(([a,b])=>'<div class="card row">'+a+'<b>'+b+'</b></div>').join('')
+}
+async function fetchBoard(){
+  if(!online)return
+  const root=document.getElementById('standings')
+  const ticket=++serial
+  if(!root)return
+  root.textContent='Загружаем рейтинг…'
+  try{
+    const result=await request('board',{n:offset,idx:tab})
+    if(ticket!==serial||!root.isConnected)return
+    board=result
+    render()
+  }catch(e){if(ticket===serial)root.innerHTML=failure(e)+' '+button('page',offset,'Повторить')}
+}
+function openBoard(){tab=0;offset=0;fetchBoard()}
+function boardClick(d){
+  if(!online)return
+  if(d.tab!==undefined){tab=Number(d.tab);offset=0;fetchBoard()}
+  if(d.page!==undefined){offset=Number(d.page);fetchBoard()}
+  if(d.racer!==undefined)inspect(Number(d.racer))
+  if(d.backrank!==undefined)render()
+}
+
+;
+// lab
+
+
+
+function controls(){
+  if(!testing)return ''
+  return '<small>Отдельное сохранение · v0.8</small>'+
+  '<form id="settings">'+
+  '<label>Бесконечная энергия<input name="infinite" type="checkbox" '+(s.infinite?'checked':'')+'></label>'+
+  '<label>Удержание<input name="auto" type="checkbox" '+(s.auto?'checked':'')+'></label>'+
+  [['d','Глубина, м',0,10000000],['c','Монеты',0,1000000000],['hit','Урон',1,10000],['max','Лимит энергии',500,100000]].map(([key,title,min,max])=>
+    '<label>'+title+'<input type="number" inputmode="numeric" name="'+key+'" min="'+min+'" max="'+max+'" step="'+(key==='max'?50:1)+'" required value="'+s[key]+'"></label>').join('')+
+  '<button class="action" type="submit">Применить и пополнить энергию</button></form>'+
+  '<button class="action" data-lab="season">Завершить сезон</button>'+
+  '<button class="action danger" data-lab="reset">Сбросить тестовый прогресс</button>'+
+  '<a href="./">Вернуться в основную игру</a>'
+}
+function applyLab(form){
+  if(!testing||!form.checkValidity())return false
+  const fields=form.elements
+  if(s.d!==fields.d.valueAsNumber)s.h=0
+  for(const key of ['d','c','hit','max'])s[key]=fields[key].valueAsNumber
+  s.best=Math.max(s.best,s.d)
+  s.auto=Number(fields.auto.checked)
+  s.infinite=fields.infinite.checked
+  s.e=s.max
+  save()
+  return true
+}
+function labAction(action){
+  if(!testing)return
+  if(action==='season')sync(Date.now(),true)
+  if(action==='reset'&&window.confirm('Сбросить только тестовую шахту?'))resetLab()
+}
+
+;
+// friends
+
+
+
+
+async function friends(offset=0){
+  const root=document.getElementById('friends')
+  if(!root||!s.code)return
+  const link='https://t.me/OddlyMineBot?startapp='+s.code
+  root.innerHTML='<i id="total"></i><p>За первый вход нового игрока по твоей ссылке получишь +20 к лимиту энергии навсегда.</p>'+
+    '<button class="action" id="invite">Пригласить друга</button>'+
+    '<button class="action" id="copy">Скопировать ссылку</button>'+
+    '<div id="list">Загружаем список…</div><button class="action" data-view="6">← Профиль</button>'
+  root.querySelector('#invite').onclick=()=>window.Telegram.WebApp.openTelegramLink(
+    'https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent('Копаем вместе в «ДНА НЕТ»? ⛏'))
+  const copy=root.querySelector('#copy')
+  copy.onclick=async()=>{
+    try{await navigator.clipboard.writeText(link);copy.textContent='Ссылка скопирована'}
+    catch{window.prompt('Скопируй ссылку',link)}
+  }
+  const list=root.querySelector('#list')
+  const page=(label,n)=>{
+    const b=document.createElement('button')
+    b.className='action'
+    b.textContent=label
+    b.onclick=()=>friends(n)
+    list.append(b)
+  }
+  try{
+    const {bonus,names}=await request('friends',{n:offset})
+    if(!list.isConnected)return
+    if(bonus!==s.bonus)flush()
+    root.querySelector('#total').textContent='Приглашено '+bonus/20+' · +'+bonus+' ϟ'
+    list.textContent=names.length?'':'Пока никто не присоединился'
+    for(const name of names){
+      const row=document.createElement('div')
+      row.className='card'
+      row.textContent=name
+      list.append(row)
+    }
+    if(offset)page('← Назад',offset-30)
+    if(offset+30<bonus/20)page('Дальше →',offset+30)
+    page('Обновить',offset)
+  }catch(e){list.textContent=failure(e);page('Повторить',offset)}
+}
+;
+// art
+// Palette, wall patterns and equipment are independent of game state.
+const veins=['#ffbb72','#99bfff','#ffcdac','#95cedd','#cf93ff','#51ffb2','#ffca45','#d897ff','#ffcede','#59c4ff','#bcc4df','#ff715e','#bbfbff','#ff942b','#ff78e4']
+function wall(r,x,y,q,k){
+  const v=veins[k],l='#ffffff38',d='#0a081d55'
+  const dot=(a,b,w,h,c)=>r(x+a,y+b,w,h,c)
+  const n=q%5
+  switch(k){
+    case 0:dot(n,4,3,2,d);dot(8,7,2,2,l);break
+    case 1:dot(0,5,9,1,l);dot(4,7,8,1,d);break
+    case 2:for(let i=0;i<5;i++)dot((q+i*7)%11,(q+i*3)%10,2,2,i%2?l:d);break
+    case 3:dot(2,0,2,9,d);dot(8,3,1,9,l);break
+    case 4:for(let i=0;i<4;i++)dot(i*2,8-i*2,3,2,i===2?l:d);break
+    case 5:for(let i=0;i<6;i++)dot(i*2,3+Math.abs(i-n),2,3,i===n?v:l);break
+    case 6:dot(n+1,3,6,6,d);dot(n+2,2,4,6,l);dot(n+2,3,2,2,v);break
+    case 7:for(let i=0;i<4;i++)dot(2+i,9-i*2,6-i,2,i===3?v:l);break
+    case 8:dot(n,2,6,6,l);dot(n+1,3,4,4,d);dot(8,8,3,3,l);break
+    case 9:dot(0,n+2,8,2,d);dot(7,n+4,5,2,l);dot(n,8,2,1,'#ffd978');break
+    case 10:dot(1,1,10,9,d);dot(2,2,8,1,l);dot(8,7,2,2,l);break
+    case 11:for(let i=0;i<3;i++)dot(1+3*i,2+i*2,3,2,n===i?v:d);break
+    case 12:dot(n,0,2,8,l);dot(n+2,7,3,2,l);dot(n+5,9,2,3,d);break
+    case 13:for(let i=0;i<6;i++)dot(3+Math.abs(n-i),2*i,2,2,q%3?d:v);break
+    case 14:dot(n+2,6,5,1,l);dot(n+4,4,1,5,l);dot(10,2,1,1,v)
+  }
+  if(q<8){dot(3,2,4,6,v);dot(6,6,3,4,v);dot(3,2,2,3,'#ffffffaa')}
+}
+const tier=hit=>[3,5,8,12,18].filter(n=>hit>=n).length
+function pick(r,hit,t){
+  const k=tier(hit),metal=['#bd7742','#9692a5','#73aede','#ffac30','#59e5ca','#e76cff'][k]
+  r(-2,-27,4,35,k<3?'#ac6238':'#453454')
+  r(-2,-19,1,24,'#e5a060')
+  r(-12,-27,24,5,metal);r(-9,-29,18,3,k?'#effaff':'#f4c681')
+  for(const x of [-14,10])r(x,-24,4,6+k,metal)
+  if(k>=2)r(-3,-28,6,7,'#414057')
+  if(k>=3)r(-2,-27,4,4,metal)
+  if(k>=4)for(const x of [-9,6])r(x,-32,3,5,metal)
+  if(k===5){r(-6,-34,12,6,'#fffada');r(Math.round(Math.sin(t/350)*3)-2,-33,4,4,'#29132d')}
+}
+;
+// render
+
+
+
+
+
+const ctx=document.querySelector('canvas').getContext('2d')
+let last=0,impact=-500,broken=-500,scrollYMine=0,particles=[],labels=[]
+let current=layer()%colors.length,previous=current,transition=-500
+function effect(hit){
+  impact=performance.now()
+  if(hit.meters){
+    broken=impact
+    scrollYMine=(scrollYMine+12*hit.meters)%1575600
+  }
+  for(let i=0;i<(hit.meters?18:6);i++){
+    particles.push([108+Math.random()*12,177,Math.random()*5-2.5,-1-Math.random()*4,hit.meters&&i%2===0])
+  }
+  // One label per lane, even when the pick swings faster than the fade.
+  labels[0]=[impact,125,147,'−'+hit.damage,'#fff2dc']
+  if(hit.coins)labels[1]=[impact,54,123,'+'+hit.coins+' ◉','#ffcc57']
+}
+function rockColor(t){
+  const next=layer()%colors.length
+  if(current!==next){previous=current;current=next;transition=t}
+  const u=Math.min(1,(t-transition)/440)
+  if(u>=1)return colors[current]
+  const rgb=[1,3,5].map(i=>{
+    const channel=k=>parseInt(colors[k].slice(i,i+2),16)
+    return Math.round(channel(previous)*(1-u)+channel(current)*u)
+  })
+  return 'rgb('+rgb.join(',')+')'
+}
+function cracks(){
+  const damage=s.h/life()
+  if(!damage)return
+  const lines=[[[114,180],[111,184],[114,186],[109,190],[110,192]],[[112,185],[118,185],[121,188],[126,188]],[[111,188],[105,187],[101,190],[96,190]]]
+  for(const [i,line] of lines.entries()){
+    if(damage<i*.24)continue
+    ctx.beginPath()
+    ctx.moveTo(...line[0])
+    for(const point of line.slice(1,2+Math.floor(damage*4)))ctx.lineTo(...point)
+    ctx.lineWidth=damage>.7?2:1.2
+    ctx.strokeStyle='#271932'
+    ctx.stroke()
+  }
+}
+
+function r(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+function draw(t){
+const dt=Math.min(3,(t-last)/16.67);last=t
+const age=t-impact,fall=Math.max(0,1-(t-broken)/150),a=Math.max(0,1-Math.abs(age-32)/(age<32?32:108))
+const canvas=ctx.canvas,w=canvas.clientWidth,h=canvas.clientHeight
+if(!w||!h){requestAnimationFrame(draw);return}
+const scale=Math.min(w/180,h/200),W=Math.round(w/scale),H=Math.round(h/scale)
+if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
+ctx.save();ctx.translate(Math.floor((W-180)/2),H-230)
+let C=rockColor(t),D='#110f22',Y='#ffba35',T='#5af1df'
+const zone=Math.min(4,Math.floor(layer()/3))
+r(-W,230-H,W*2,H,['#110f22','#17102a','#081f29','#1b1624','#260f24'][zone])
+const shift=Math.round(scrollYMine-12*fall*fall)
+if(fall>.55)ctx.translate(Math.round(Math.sin(t/6)*fall),1)
+for(let i=0;i<30;i++){let x=i*47%180,y=(i*83+230-Math.floor(t/65)%230)%230;r(x,y,1,1,'#574558')}
+for(let row=Math.floor((230-H+shift)/12)-1;row<=16+Math.ceil(shift/12);row++)for(let j=-Math.ceil(W/24);j<15+Math.ceil(W/24);j++){
+let q=((row*71+j*53)%101+101)%101,x=j*12,y=row*12-shift
+if(y<180&&j>1+q%2&&j<13-q%2)continue
+r(x,y,12,12,C);r(x,y,12,3,'#ffffff14');r(x+q%8,y+5,4,3,'#150c2566');r(x,y+10,10,2,'#140c2244');wall(r,x,y,q,current)}
+for(let x of [30,143]){r(x,230-H,8,H-50,'#49273a');r(x,230-H,3,H-50,'#955539');for(let y=163-shift%65;y>220-H;y-=65){r(x-1,y,10,7,'#363348');r(x+3,y+2,2,2,'#aba1a3')}}
+for(let beam=117-shift%100;beam>210-H;beam-=100){
+ctx.save();ctx.translate(0,beam-87)
+r(22,87,136,7,['#6d403a','#53364b','#325461','#42475b','#652846'][zone]);r(22,87,136,2,'#ac6742')
+for(let x of [44,136]){r(x,94,1,10,'#c38a55');for(let k=17;k>3;k-=4)r(x-k,109-k,k*2,k*2,'#ff912612');r(x-4,104,9,11,Y);r(x-2,105,5,8,['#fff6b8','#f2dfff','#94ffff','#d1dfff','#ffad71'][zone])}
+ctx.restore()}
+r(-W,180,2*W,50,C);for(let x=-W;x<W;x+=14)r(x,189+Math.abs(x%13),9,3,"#100e2533");r(40,180,100,3,'#ffcf80');cracks()
+ctx.save();ctx.translate(76,Math.round(179+a*2-9*fall*fall-2*Math.sin(fall*Math.PI*2)))
+r(-11,-9,9,10,D);r(3,-9,9,10,D);if(age>350)ctx.translate(0,Math.round(Math.sin(t/430)))
+r(-10,-24,20,19,'#317c96');r(-7,-23,3,13,T);r(4,-23,3,13,T);r(-11,-13,22,4,'#673635');r(-2,-13,5,4,Y)
+r(-10,-40,24,17,'#ef9962');r(-11,-34,6,9,'#9b503d');r(7,-35,3,t%3600<130?1:5,D);r(5,-26,9,3,D)
+r(-12,-47,25,10,Y);r(-8,-51,17,5,Y);r(-15,-41,32,5,'#ff8b21');r(5,-48,9,9,'#51404b');r(7,-46,5,5,'#fffcca')
+r(9,-21,10,7,'#ff9861');ctx.translate(18,-18);ctx.rotate(0.45+1.56*a+Math.sin(t/350)*.07);pick(r,s.hit,t);ctx.restore()
+particles=particles.filter(p=>{p[0]+=p[2]*dt;p[1]+=p[3]*dt;p[3]+=.28*dt;r(p[0],p[1],p[4]?4:2,p[4]?3:1,p[4]?(p[2]<0?C:'#b89486'):p[2]>0?Y:"#ffefe1");return p[1]<186})
+ctx.font='bold 9px monospace';ctx.textAlign='center'
+labels.forEach(([start,x,y,str,color])=>{
+let u=(t-start)/540
+if(u>=1)return
+ctx.globalAlpha=Math.min(1,2-2*u)
+ctx.strokeStyle=D;ctx.lineWidth=2;ctx.strokeText(str,x,y-19*u)
+ctx.fillStyle=color;ctx.fillText(str,x,y-19*u)
+})
+ctx.restore()
+requestAnimationFrame(draw)}
+
+;
+// ui
+
+
+
+
+
+
+
+
+
+const $=id=>document.getElementById(id)
+const panel=$('panel')
+const tabs=document.querySelectorAll('nav button')
+if(online){tabs[2].dataset.view='8';tabs[2].textContent='Лиги'}
+tabs.forEach((b,i)=>b.innerHTML=icon(i)+b.textContent)
+let note='',until=0
+let view=-1
+const clock=ms=>new Date(Math.ceil(ms/1000)*1000).toISOString().slice(11,19)
+function countdown(ms){
+  const rounded=Math.ceil(ms/1000)*1000
+  return Math.floor(rounded/86400000)+' д '+clock(rounded)
+}
+function timers(){
+  const t=Date.now()+network.offset
+  $('timer').textContent=testing&&s.infinite?'Без расхода':s.e===s.max?'Полная':'До полной '+clock(refill(t))
+  $('season').textContent='Сезон '+seasonNo(s.week)+'  ·  '+countdown(remaining(t))+'  ›'
+  if($('count'))$('count').textContent=view===4?clock(refill(t)):countdown(remaining(t))
+}
+const notices=[]
+const fmt=n=>n.toLocaleString('ru-RU')
+function ui(items=[]){
+  notices.push(...items)
+  if(Date.now()>=until&&notices.length){
+    const item=notices.shift()
+    note='✦ '+item[1]+(item[3]?'! · ':'! +10 ◉ · ')+item[2];until=Date.now()+3000}
+  $('money').textContent='◉ '+fmt(s.c)
+  $('depth').textContent=fmt(s.d)+' м'
+  $('rock').textContent=rocks[layer()%rocks.length].toUpperCase()
+  $('health').textContent=(life()-s.h)+' / '+life()+' HP'
+  $('hp').max=life()
+  $('hp').value=life()-s.h
+  $('power').textContent=testing&&s.infinite?'ϟ ∞':'ϟ '+fmt(s.e)+ ' / '+fmt(s.max)
+  $('energy').max=s.max
+  $('energy').value=s.e
+  tabs[0].classList.toggle('ready',prices(s).some((p,i)=>s.c>=p&&(i!==2||!s.auto)))
+  $('msg').classList.toggle('found',Date.now()<until)
+  const next=finds.find(a=>a[0]>s.d&&(a[3]?a[0]>s.best:!s.found.includes(a[0])))
+  $('msg').textContent=network.message?network.message:Date.now()<until?note:!s.e?'Нет энергии · Нажми для подробностей':!s.d?'Нажми на шахту, чтобы копать':(s.auto?'Удерживай для серии':'Урон '+s.hit)+(next?' · До находки '+(next[0]-s.d)+' м':' · Глубже!')
+  timers()
+}
+const card=(label,value)=>'<div class="card row">'+label+'<b>'+value+'</b></div>'
+const action=(n,label)=>'<button class="action" data-view="'+n+'">'+label+'</button>'
+let amount=1
+function selectAmount(n){amount=n===0?Infinity:n;show(0)}
+function shop(){
+  let html='<div id="receipt" role="status" hidden></div><b>◉ '+fmt(s.c)+'</b> · Баланс<div class="batch">'+[1,10,Infinity].map(n=>
+    '<button data-qty="'+(n===Infinity?0:n)+'" aria-pressed="'+(amount===n)+'">'+(n===Infinity?'MAX':'×'+n)+'</button>').join('')+'</div>'
+  ;['Кирка','Энергия','Удержание'].forEach((title,i)=>{
+    const {cost,count}=quote(i,amount)
+    const owned=i===2&&s.auto
+    const desc=['Урон '+fmt(s.hit)+' → '+fmt(s.hit+count),'Лимит '+fmt(s.max)+' → '+fmt(s.max+50*count)+'<br>Сразу +'+fmt(50*count)+' ϟ','Серия ударов одним касанием'][i]
+    html+='<article class="card row '+(!owned&&s.c>=cost?'available':'')+'">'+icon([0,3,4][i])+'<div>'+title+(i===2?'':' ×'+count)+'<small>'+desc+(s.c<cost&&!owned?'<br><em>Не хватает '+fmt(cost-s.c)+' ◉</em>':'')+'</small></div>'+(owned?'<i>Открыто</i>':'<button data-buy="'+i+'" data-num="'+count+'" '+(s.c<cost?'disabled':'')+'>'+fmt(cost)+' ◉</button>')+'</article>'
+  })
+  return html+'<small>Прокачка действует до конца сезона.</small>'
+}
+function album(){
+  return '<i>Собрано '+collected(s)+' / '+finds.length+'</i><div class="album">'+finds.map(([d,title,j,extra,glyph])=>{
+    const ok=extra?s.best>=d:s.found.includes(d)
+    return '<article class="'+(ok?'':'locked')+'">'+d+' м'+icon(glyph)+(ok?'<b>'+title+'</b><small>'+j+'</small>':'???')+'</article>'
+  }).join('')+'</div>'
+}
+function records(){
+  return card('В этом сезоне',fmt(s.d)+' м')+card('Лучшая глубина',fmt(s.best)+' м')+card('Всего добыто',fmt(s.all)+' ◉')+(s.summary?action(5,'Итоги сезона '+s.summary.number):'')+'<small>'+(online?'Облачное сохранение':local?'Сохранено в этом браузере':'Хранилище недоступно')+'</small>'
+}
+function rules(){
+  return '<small>До конца сезона</small><div class="big" id="count"></div><p>Копай как можно глубже. Каждый понедельник в 00:00 МСК начинается новый сезон.</p>'+card('Сейчас',fmt(s.d)+' м')+'<p>Глубина, монеты и прокачка сбросятся. Находки, рекорд и бонус за друзей останутся.</p>'+action(2,'Мои рекорды')
+}
+function empty(){
+  return '<small>До полного восстановления</small><div class="big" id="count"></div><p>Энергия пополняется до '+s.max+' каждые 6 часов по Москве.</p>'+card('Баланс',s.c+' ◉')+(s.c>=prices(s)[1]?action(0,'К прокачке · +50 ϟ за '+prices(s)[1]+' ◉'):'<p>Для +50 ϟ не хватает '+(prices(s)[1]-s.c)+' ◉</p>')+'<button class="action" disabled>За рекламу · Пока недоступно</button>'
+}
+function results(){
+  const a=s.summary
+  return '<i>Сезон '+a.number+' завершён</i>'+card('Глубина',a.depth+' м')+card('Осталось монет',a.coins+' ◉')+card('Урон кирки',a.hit)+card('Лимит энергии',a.max)+(a.place?card('Место в группе',a.place)+card('Новая лига',leagues[s.league]):'')+'<p>Коллекция и рекорд сохранены.</p><button class="action" data-close>В шахту</button>'
+}
+function profilePanel(){
+  const identity='<div class="identity"><span class="face" id="portrait"></span><strong id="nickname"></strong></div>'
+  return identity+(online?'<small>Имя и фото Telegram видны другим игрокам</small>'+
+    action(8,leagues[s.league]+' · группа №'+s.group+' · место '+s.place):'')+
+    '<h3>Сезон '+seasonNo(s.week)+'</h3>'+
+    card('Глубина',fmt(s.d)+' м')+card('Баланс',fmt(s.c)+' ◉')+
+    card('Урон кирки',fmt(s.hit))+card('Лимит энергии',fmt(s.max)+' ϟ')+
+    '<h3>За всё время</h3>'+card('Рекорд',fmt(s.best)+' м')+
+    card('Добыто монет',fmt(s.all)+' ◉')+card('Находки',collected(s)+' / '+finds.length)+
+    (online?action(9,'Друзья · '+s.bonus/20+' приглашено · +'+s.bonus+' ϟ'):'')+action(2,'Мои рекорды')
+}
+function playerIcon(b=$('player')){
+  b.textContent=Array.from(profile.name)[0]||'Я'
+  if(profile.avatar){
+    const img=new Image()
+    img.alt=''
+    img.referrerPolicy='no-referrer'
+    img.onload=()=>b.replaceChildren(img)
+    img.src=profile.avatar
+  }
+}
+function show(n){
+  if(n===7&&!testing)return
+  view=n
+  const titles=['Прокачка','Находки','Рекорды','Сезон '+seasonNo(s.week),'Нет энергии','Итоги недели','Профиль','Тестовая шахта','Рейтинг','Друзья']
+  $('body').innerHTML='<h2 id="heading">'+titles[n]+'</h2>'+[shop,album,records,rules,empty,results,profilePanel,controls,()=>'<div id="standings"></div>',()=>'<div id="friends"></div>'][n]()
+  if(n===9)friends()
+  if(n===8)openBoard()
+  if(n===6){$('nickname').textContent=profile.name;playerIcon($('portrait'))}
+  panel.classList.remove('closing')
+  if(!panel.open)panel.showModal()
+  panel.scrollTop=0
+  timers()
+}
+function hide(){
+  panel.classList.add('closing')
+  setTimeout(()=>{
+    if(panel.classList.contains('closing')){
+      panel.close()
+      view=-1
+    }
+  },140)
+}
+
+;
+// main
+
+
+
+
+
+
+
+
+
+
+
+const pit=$('pit')
+let hold
+function stop(){clearInterval(hold)}
+function refresh(){
+  const changed=sync()
+  if(s.pending){
+    stop()
+    show(5)
+    s.pending=false
+    save()
+    ui()
+    return true
+  }
+  if(changed){
+    if(view===4)hide()
+    else if(panel.open)show(view)
+    ui()
+  }
+  return false
+}
+function dig(){
+  if(!network.ready||refresh()||panel.open){stop();return}
+  const hit=mine()
+  if(hit){enqueue('dig');effect(hit);ui(hit.items)}
+  if(!s.e){stop();show(4)}
+}
+pit.onpointerdown=e=>{
+  if(!e.isPrimary)return
+  e.preventDefault()
+  pit.setPointerCapture(e.pointerId)
+  stop()
+  dig()
+  if(s.auto&&s.e&&!panel.open)hold=setInterval(dig,repeatMs)
+}
+pit.onlostpointercapture=pit.onpointerup=pit.onpointercancel=window.onblur=stop
+document.onvisibilitychange=()=>{stop();refresh();ui()}
+panel.oncancel=e=>{e.preventDefault();hide()}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button')
+  if(!b||b.disabled)return
+  if(!network.ready&&b.hasAttribute('data-buy'))return
+  stop()
+  if(refresh())return
+  boardClick(b.dataset)
+  if(testing&&b.dataset.lab){
+    labAction(b.dataset.lab)
+    if(!refresh())show(7)
+    ui()
+    return
+  }
+  if(b.id==='close'||b.hasAttribute('data-close'))hide()
+  else if(b.hasAttribute('data-view'))show(Number(b.dataset.view))
+  else if(b.hasAttribute('data-qty'))selectAmount(Number(b.dataset.qty))
+  else if(network.ready&&b.hasAttribute('data-buy')&&purchase(Number(b.dataset.buy),Number(b.dataset.num))){
+    enqueue('buy',Number(b.dataset.num),Number(b.dataset.buy))
+    ui()
+    show(0)
+    const receipt=$('receipt')
+    receipt.hidden=false
+    receipt.textContent=['Кирка · урон '+s.hit,'Энергия · лимит '+s.max,'Удержание открыто'][Number(b.dataset.buy)]
+    setTimeout(()=>receipt.hidden=true,1600)
+  }
+})
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='settings')return
+  e.preventDefault()
+  if(!refresh()&&applyLab(e.target)){ui();hide()}
+})
+const loader=$('descent')
+if(online){
+  loader.hidden=false
+  document.querySelector('main').inert=true
+}else loader.remove()
+connect(changed=>{
+  if(network.ready){
+    loader.remove()
+    document.querySelector('main').inert=false
+  }else $('loadingText') && ($('loadingText').textContent=network.message)
+  if(!network.ready)stop()
+  if(online&&network.ready&&s.e===0&&view===4)show(4)
+  if(!refresh()&&panel.open&&changed){
+    if(view===4&&s.e)hide()
+    else if(view>=0&&view!==8&&view!==9)show(view)
+  }
+  ui()
+})
+playerIcon()
+refresh()
+ui()
+ready()
+requestAnimationFrame(draw)
+setInterval(()=>{refresh();ui()},500)

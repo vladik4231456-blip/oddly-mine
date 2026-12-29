@@ -10,7 +10,7 @@ document.addEventListener('error',e=>{
 import {request,failure} from './api.js'
 import {online} from './platform.js'
 export const leagues=['','Деревянная','Бронзовая','Серебряная','Золотая','Алмазная']
-const tabs=['Группа','Сезон','Рекорд','Монеты']
+const rankTabs=['Группа','Сезон','Рекорд','Монеты']
 const format=n=>Number(n).toLocaleString('ru-RU')
 let tab=0,offset=0,serial=0,board
 const button=(key,value,label)=>'<button data-'+key+'="'+value+'">'+label+'</button>'
@@ -28,7 +28,7 @@ function render(){
     const zone=tab===0?(r.rank<=up&&r.depth>0?'rise':r.rank>count-down?'drop':''):''
     return '<button class="racer '+zone+(r.self?' own':'')+'" data-racer="'+i+'"><span>'+r.rank+(zone==='rise'?'↑':zone==='drop'?'↓':'')+'</span>'+avatar(r)+'<span class="who">'+escapeName(r.name)+(r.self?' · ты':'')+'</span><b>'+value(r)+'</b></button>'
   }
-  root.innerHTML='<div class="switches">'+tabs.map((t,i)=>'<button data-tab="'+i+'" aria-pressed="'+(i===tab)+'">'+t+'</button>').join('')+'</div>'+
+  root.innerHTML='<div class="switches">'+rankTabs.map((t,i)=>'<button data-tab="'+i+'" aria-pressed="'+(i===tab)+'">'+t+'</button>').join('')+'</div>'+
     (tab===0?'<i>'+leagues[league]+' лига · №'+group+'</i><p><small>Игроков '+count+' / 30 · ↑ '+up+' · ↓ '+down+'<br>Для повышения нужен хотя бы 1 м. При равной глубине выше тот, кто раньше закончил копать.</small></p>':'<small>Все лиги · '+['','Глубина за неделю','Лучшая глубина','Всего добыто'][tab]+'</small>')+
     '<div class="myrank">Твоё место · №'+self.rank+' из '+count+'<b>'+value(self)+'</b></div>'+
     (!rows.some(r=>r.self)?row(self,-1):'')+rows.map((r,i)=>{

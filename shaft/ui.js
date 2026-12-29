@@ -31,7 +31,7 @@ export function ui(items=[]){
   notices.push(...items)
   if(Date.now()>=until&&notices.length){
     const item=notices.shift()
-    note=item[1]+(item[3]?'! · ':'! +10 ◉ · ')+item[2];until=Date.now()+3000}
+    note='✦ '+item[1]+(item[3]?'! · ':'! +10 ◉ · ')+item[2];until=Date.now()+3000}
   $('money').textContent='◉ '+fmt(s.c)
   $('depth').textContent=fmt(s.d)+' м'
   $('rock').textContent=rocks[layer()%rocks.length].toUpperCase()
@@ -52,7 +52,7 @@ const action=(n,label)=>'<button class="action" data-view="'+n+'">'+label+'</but
 let amount=1
 export function selectAmount(n){amount=n===0?Infinity:n;show(0)}
 function shop(){
-  let html='<b>◉ '+fmt(s.c)+'</b> · Баланс<div class="batch">'+[1,10,Infinity].map(n=>
+  let html='<div id="receipt" role="status" hidden></div><b>◉ '+fmt(s.c)+'</b> · Баланс<div class="batch">'+[1,10,Infinity].map(n=>
     '<button data-qty="'+(n===Infinity?0:n)+'" aria-pressed="'+(amount===n)+'">'+(n===Infinity?'MAX':'×'+n)+'</button>').join('')+'</div>'
   ;['Кирка','Энергия','Удержание'].forEach((title,i)=>{
     const {cost,count}=quote(i,amount)
@@ -81,7 +81,7 @@ function results(){
   const a=s.summary
   return '<i>Сезон '+a.number+' завершён</i>'+card('Глубина',a.depth+' м')+card('Осталось монет',a.coins+' ◉')+card('Урон кирки',a.hit)+card('Лимит энергии',a.max)+(a.place?card('Место в группе',a.place)+card('Новая лига',leagues[s.league]):'')+'<p>Коллекция и рекорд сохранены.</p><button class="action" data-close>В шахту</button>'
 }
-function account(){
+function profilePanel(){
   const identity='<div class="identity"><span class="face" id="portrait"></span><strong id="nickname"></strong></div>'
   return identity+(online?'<small>Имя и фото Telegram видны другим игрокам</small>'+
     action(8,leagues[s.league]+' · группа №'+s.group+' · место '+s.place):'')+
@@ -106,7 +106,7 @@ export function show(n){
   if(n===7&&!testing)return
   view=n
   const titles=['Прокачка','Находки','Рекорды','Сезон '+seasonNo(s.week),'Нет энергии','Итоги недели','Профиль','Тестовая шахта','Рейтинг','Друзья']
-  $('body').innerHTML='<h2 id="heading">'+titles[n]+'</h2>'+[shop,album,records,rules,empty,results,account,controls,()=>'<div id="standings"></div>',()=>'<div id="friends"></div>'][n]()
+  $('body').innerHTML='<h2 id="heading">'+titles[n]+'</h2>'+[shop,album,records,rules,empty,results,profilePanel,controls,()=>'<div id="standings"></div>',()=>'<div id="friends"></div>'][n]()
   if(n===9)friends()
   if(n===8)openBoard()
   if(n===6){$('nickname').textContent=profile.name;playerIcon($('portrait'))}

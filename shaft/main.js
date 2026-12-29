@@ -66,6 +66,10 @@ document.addEventListener('click',e=>{
     enqueue('buy',Number(b.dataset.num),Number(b.dataset.buy))
     ui()
     show(0)
+    const receipt=$('receipt')
+    receipt.hidden=false
+    receipt.textContent=['Кирка · урон '+s.hit,'Энергия · лимит '+s.max,'Удержание открыто'][Number(b.dataset.buy)]
+    setTimeout(()=>receipt.hidden=true,1600)
   }
 })
 document.addEventListener('submit',e=>{
@@ -73,18 +77,16 @@ document.addEventListener('submit',e=>{
   e.preventDefault()
   if(!refresh()&&applyLab(e.target)){ui();hide()}
 })
-const loader=document.createElement('div')
+const loader=$('descent')
 if(online){
-  loader.style.cssText='position:fixed;inset:0;background:#141422;color:#ffc04a;display:grid;place-items:center;z-index:100;text-align:center'
-  document.body.append(loader)
+  loader.hidden=false
   document.querySelector('main').inert=true
-  loader.textContent='Спускаемся в шахту…'
-}
+}else loader.remove()
 connect(changed=>{
   if(network.ready){
     loader.remove()
     document.querySelector('main').inert=false
-  }else loader.textContent=network.message
+  }else $('loadingText') && ($('loadingText').textContent=network.message)
   if(!network.ready)stop()
   if(online&&network.ready&&s.e===0&&view===4)show(4)
   if(!refresh()&&panel.open&&changed){

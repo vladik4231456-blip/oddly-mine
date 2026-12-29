@@ -10,8 +10,8 @@ export const finds=[[5,'Каменный пельмень','Варить ещё 
 ].map((item,i)=>[...item.slice(0,3),!!item[3],i+5]).sort((a,b)=>a[0]-b[0])
 export const collected=s=>s.found.length+extras(s.best)
 export const extras=best=>finds.filter(([d,,,extra])=>extra&&best>=d).length
-export const rocks=['Земля','Сланец','Гранит','Базальт','Обсидиан']
-export const colors=['#854938','#484668','#704b60','#384458','#573c70']
+export const rocks=['Земля','Сланец','Гранит','Базальт','Обсидиан','Малахит','Янтарь','Аметист','Каменная соль','Лазурит','Магнетит','Киноварь','Лёд','Магма','Космолит']
+export const colors=['#854938','#484668','#704b60','#384458','#573c70','#18564e','#8d4a20','#56318a','#905973','#25458a','#303245','#802f41','#346383','#632537','#342350']
 export const fresh=()=>({d:0,e:500,max:500,hit:1,auto:0,c:0,h:0})
 export const prices=s=>[10*s.hit*s.hit,40+(s.max-500-(s.bonus||0))*2,35]
 export const repeatMs=155

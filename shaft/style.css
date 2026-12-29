@@ -119,3 +119,12 @@ dialog{
 .album article b{display:block;color:#ffcb69}
 .album article small{line-height:1.25}
 .face{border-radius:50%}
+
+#msg.found{background:#103636;color:#c1fff2;border:2px solid #65ecc7;box-shadow:0 3px #0e0e22;line-height:1.28}
+#receipt:not([hidden]){padding:9px 12px;background:#193e42;color:#8cffdb;border-left:4px solid #65ecc7;margin:0 0 10px}
+.racer,.racer:first-child{min-height:53px;padding:9px 7px;border-radius:6px;gap:6px}
+.racer.own{background:linear-gradient(100deg,#474068,#28294c)}
+.racer b{font-variant-numeric:tabular-nums}
+.zone{font-size:13px;letter-spacing:.5px}
+@media(min-height:600px){#msg{font-size:clamp(13px,3.8vw,16px)}dialog small,#timer{font-size:clamp(14px,3.9vw,16px);line-height:1.35}}
+@media(max-width:360px){.racer,.racer:first-child{grid-template-columns:29px 28px minmax(0,1fr) auto;gap:3px}}
