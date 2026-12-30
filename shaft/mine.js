@@ -54,7 +54,13 @@ const rockIndex=n=>n<rocks.length?n:15+(n-15)%(rocks.length-15)
 const rockName=n=>rocks[rockIndex(n)]+(n<rocks.length?'':' · '+(1+Math.floor((n-15)/(rocks.length-15))))
 const colors=['#854938','#484668','#704b60','#384458','#573c70','#18564e','#8d4a20','#56318a','#905973','#25458a','#303245','#802f41','#346383','#632537','#342350','#284575','#483257','#752c59','#132e42','#854127','#362060']
 const fresh=()=>({d:0,e:500,max:500,hit:1,auto:0,c:0,h:0,earned:0})
-const prices=s=>[10*s.hit*s.hit,40+(s.max-500-(s.bonus||0))*2,35]
+// Week 2975 starts on 2027-01-04 at 00:00 Moscow time.
+const revisedEconomy=p=>p.week>=2975
+const blockCoins=(p,l)=>2+(revisedEconomy(p)?Math.min(5,l)+Math.floor(Math.max(0,l-5)/6):l)
+const prices=p=>{
+  const m=(p.max-500-(p.bonus||0))/50
+  return [10*p.hit*p.hit,40+100*m+(revisedEconomy(p)?60*m*m:0),35]
+}
 const repeatMs=155
 const period=21600000
 const moscow=10800000
@@ -88,7 +94,8 @@ const s=initial()
 // Legacy local saves predate the earned statistic.
 function earnedFromUpgrades(p){
   const k=p.hit-1,m=(p.max-500-(p.bonus||0))/50
-  return p.c+10*k*(k+1)*(2*k+1)/6+m*(40+50*(m-1))+35*p.auto
+  return p.c+10*k*(k+1)*(2*k+1)/6+m*(40+50*(m-1))+35*p.auto +
+    (revisedEconomy(p)?10*m*(m-1)*(2*m-1):0)
 }
 if(!online)try {
   const stored=repository.load()
@@ -135,7 +142,7 @@ function mine(){
   if(!(testing&&s.infinite))s.e--
   s.h+=s.hit
   while(s.h>=life()){
-    result.coins+=2+layer()
+    result.coins+=blockCoins(s,layer())
     result.meters++
     s.h-=life()
     s.d++

@@ -1,5 +1,5 @@
 import {testing} from './platform.js'
-import {finds,prices} from './config.js'
+import {finds,prices,blockCoins} from './config.js'
 import {s,save} from './save.js'
 
 export const layer=()=>Math.floor(s.d/20)
@@ -10,7 +10,7 @@ export function mine(){
   if(!(testing&&s.infinite))s.e--
   s.h+=s.hit
   while(s.h>=life()){
-    result.coins+=2+layer()
+    result.coins+=blockCoins(s,layer())
     result.meters++
     s.h-=life()
     s.d++

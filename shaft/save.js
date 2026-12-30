@@ -1,4 +1,4 @@
-import {fresh,period,moscow,firstMonday} from './config.js'
+import {fresh,revisedEconomy,period,moscow,firstMonday} from './config.js'
 
 import {repository} from './repository.js'
 import {testing,online} from './platform.js'
@@ -13,7 +13,8 @@ export const s=initial()
 // Legacy local saves predate the earned statistic.
 export function earnedFromUpgrades(p){
   const k=p.hit-1,m=(p.max-500-(p.bonus||0))/50
-  return p.c+10*k*(k+1)*(2*k+1)/6+m*(40+50*(m-1))+35*p.auto
+  return p.c+10*k*(k+1)*(2*k+1)/6+m*(40+50*(m-1))+35*p.auto +
+    (revisedEconomy(p)?10*m*(m-1)*(2*m-1):0)
 }
 if(!online)try {
   const stored=repository.load()
