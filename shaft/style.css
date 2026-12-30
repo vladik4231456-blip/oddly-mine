@@ -188,3 +188,10 @@ dialog,dialog *,#settings input,main *{font-family:Onest,system-ui,sans-serif}
 .album article svg{display:block;width:48px;height:48px;margin:4px auto}
 #panel small,.album article small{color:#c2d3df;font-size:14px;line-height:1.35}
 @media(min-height:681px){#health,nav button{font-size:14px}#rock{font-size:15px}}
+
+@media(prefers-reduced-motion:no-preference){
+  progress::-webkit-progress-value{transition:width 100ms linear}
+  progress::-moz-progress-bar{transition:width 100ms linear}
+  nav button:active,#panel button:active:not(:disabled){translate:0 2px;filter:brightness(.91)}
+  nav button:active svg{transform:translateY(1px)}
+}
