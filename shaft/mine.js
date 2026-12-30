@@ -220,7 +220,10 @@ function failure(e){
 
 let queue=[],rev=0,busy=false,notify=()=>{},timer,after=0,loaded=false
 const key='mine.pending.'+account
-let shownSummary=null
+let shownSummary=null,storageFailed=false
+function storageNotice(){
+  if(storageFailed&&queue.length)network.message='Нет локальной копии · не закрывай игру'
+}
 const summaryKey=n=>'mine.summary.'+account+'.'+n
 function summarySeen(n){
   if(shownSummary===n)return true
@@ -240,7 +243,9 @@ function persist(){
   try{
     if(queue.length)localStorage.setItem(key,JSON.stringify(queue))
     else localStorage.removeItem(key)
-  }catch{}
+    storageFailed=false
+  }catch{storageFailed=true}
+  storageNotice()
 }
 function schedule(ms){
   clearTimeout(timer)
@@ -256,8 +261,9 @@ function enqueue(cmd,n=1,idx=0){
 }
 function replay(){
   queue=queue.filter(a=>{
+    if(a.expected!=null&&a.expected!==rev)return false
     if(a.week!==s.week||a.slot!==s.slot||!Number.isSafeInteger(a.n)||a.n<1)return false
-    if(a.cmd==='buy')return purchase(a.idx,a.n)
+    if(a.cmd==='buy')return (a.idx!==2||a.n===1)&&purchase(a.idx,a.n)
     if(a.cmd!=='dig'||a.n>24)return false
     a.n=Math.min(a.n,s.e)
     for(let i=0;i<a.n;i++)mine()
@@ -268,6 +274,9 @@ async function flush(){
   if(!online||busy||document.hidden&&!queue.length)return
   if(Date.now()<after){schedule(after-Date.now());return}
   busy=true
+  const waiting=setTimeout(()=>{
+    if(queue.length&&!storageFailed){network.message="Сохраняем…";notify(false)}
+  },1500)
   const turn=loaded?queue[0]:null
   if(turn){turn.expected??=rev;persist()}
   try{
@@ -277,6 +286,9 @@ async function flush(){
     }catch(error){
       network.ready=false
       network.message=failure(error)
+      if(queue.length&&error.message!=='401'){
+        network.message+=storageFailed?' · не закрывай игру':' · ждём синхронизации'
+      }
       notify(false)
       return
     }
@@ -311,6 +323,7 @@ async function flush(){
     else s.pending=false
     notify(changed)
   }finally{
+    clearTimeout(waiting)
     busy=false
     schedule(!network.ready?3500:queue.length||ackArgs().idx?0:network.message?1800:30000)
   }
@@ -320,6 +333,8 @@ function connect(fn){
   notify=fn
   document.addEventListener('visibilitychange',flush)
   window.addEventListener('online',flush)
+  window.addEventListener('pagehide',()=>{if(queue.length)flush()})
+  window.addEventListener('pageshow',e=>{if(e.persisted)flush()})
   flush()
 }
 ;
