@@ -54,15 +54,19 @@ const rocks=['Земля','Сланец','Гранит','Базальт','Обс
 const rockIndex=n=>n<rocks.length?n:15+(n-15)%(rocks.length-15)
 const rockName=n=>rocks[rockIndex(n)]+(n<rocks.length?'':' · '+(1+Math.floor((n-15)/(rocks.length-15))))
 const colors=['#795447','#40516a','#695465','#344962','#503d62','#285b58','#916237','#524771','#866270','#2b5173','#3d465d','#773f48','#40738a','#823e38','#383559','#345379','#594969','#753d58','#254359','#845334','#413b69']
-const fresh=()=>({d:0,e:500,max:500,hit:1,auto:0,c:0,h:0,earned:0})
+const fresh=()=>({gear:Array(7).fill(0),roll:42,d:0,e:500,max:500,hit:1,auto:0,c:0,h:0,earned:0})
 // Playtest economy starts in the first public season.
 const revisedEconomy=p=>preview||p.week>=2974
 const blockCoins=(p,l)=>2+(revisedEconomy(p)?Math.min(5,l)+Math.floor(Math.max(0,l-5)/6):l)
 const prices=p=>{
   const m=(p.max-500-(p.bonus||0))/50
-  return [10*p.hit*p.hit,40+100*m+(revisedEconomy(p)?60*m*m:0),35]
+  return [10*p.hit*p.hit,40+100*m+(revisedEconomy(p)?60*m*m:0),35,...p.gear.map((v,i)=>v>=10?Infinity:[25,60,35,30,25,55,15][i]*(1+v)**2)]
 }
-const repeatMs=155
+const repeatMs=()=>155-6*s.gear[0]
+function chance(percent){
+  s.roll=s.roll*48271%2147483647
+  return s.roll%100<percent
+}
 const period=21600000
 const moscow=10800000
 const firstMonday=Date.parse('2026-12-28T00:00:00+03:00')
@@ -140,10 +144,15 @@ const life=()=>3+layer()*3
 function mine(){
   if(!s.e)return null
   const result={damage:s.hit,coins:0,meters:0,items:[]}
-  if(!(testing&&s.infinite))s.e--
-  s.h+=s.hit
+  result.free=chance(2*s.gear[5])
+  if(!result.free&&!(testing&&s.infinite))s.e--
+  result.crit=chance(3+2*s.gear[3])
+  if(result.crit)result.damage+=s.hit+Math.floor(s.hit*s.gear[4]/5)
+  s.h+=result.damage
   while(s.h>=life()){
-    result.coins+=blockCoins(s,layer())
+    const goldHit=chance(2+s.gear[2])
+    if(goldHit)result.vein=true
+    result.coins+=(blockCoins(s,layer())+s.gear[1])*(goldHit?3:1)
     result.meters++
     s.h-=life()
     s.d++
@@ -154,7 +163,7 @@ function mine(){
     else if(item&&!s.found.includes(s.d)){
       s.found.push(s.d)
       result.items.push(item)
-      result.coins+=10
+      result.coins+=10+5*s.gear[6]
     }
   }
   s.c+=result.coins
@@ -165,9 +174,9 @@ function mine(){
 }
 
 function quote(i,amount){
-  const copy={...s}
+  const copy={...s,gear:[...s.gear]}
   let count=0,cost=0
-  const limit=i===2?1:amount
+  const limit=i===2?1:i>=3?Math.min(amount,10-copy.gear[i-3]):amount
   while(count<limit){
     const p=prices(copy)[i]
     if(amount===Infinity&&cost+p>s.c&&count)break
@@ -175,18 +184,20 @@ function quote(i,amount){
     count++
     if(i===0)copy.hit++
     if(i===1)copy.max+=50
+    if(i>=3)copy.gear[i-3]++
     if(cost>s.c&&amount===Infinity)break
   }
   return {count,cost}
 }
 function purchase(i,amount=1){
-  if(![0,1,2].includes(i)||!Number.isInteger(amount)||amount<1||amount>100000)return false
+  if(!Number.isInteger(i)||i<0||i>9||!Number.isInteger(amount)||amount<1||amount>100000)return false
   const {cost,count}=quote(i,amount)
-  if(s.c<cost||(i===2&&s.auto))return false
+  if(count!==amount||s.c<cost||(i===2&&s.auto))return false
   s.c-=cost
   if(i===0)s.hit+=count
   if(i===1){s.max+=50*count;s.e+=50*count}
   if(i===2)s.auto=1
+  if(i>=3)s.gear[i-3]+=count
   save()
   return true
 }
@@ -273,8 +284,9 @@ function replay(){
     if(a.week!==s.week||a.slot!==s.slot||!Number.isSafeInteger(a.n)||a.n<1)return false
     if(a.cmd==='buy')return (a.idx!==2||a.n===1)&&purchase(a.idx,a.n)
     if(a.cmd!=='dig'||a.n>24)return false
-    a.n=Math.min(a.n,s.e)
-    for(let i=0;i<a.n;i++)mine()
+    let hits=0
+    while(hits<a.n&&s.e){mine();hits++}
+    a.n=hits
     return a.n>0
   })
 }
@@ -622,7 +634,7 @@ function effect(hit){
     particles.push([114,178,(Math.random()-.5)*5,-1.2-Math.random()*3.8,chip?colors[current]:i%2?'#ffcd54':'#fff4d6',chip?2+i%3:1])
   }
   if(particles.length>64)particles.splice(0,particles.length-64)
-  labels[0]=[impact,121,'-'+hit.damage,false]
+  labels[0]=[impact,121,'-'+hit.damage,false,hit.crit]
   if(hit.coins)labels[1]=[impact,106,'+'+hit.coins,true]
 }
 const glyphs={
@@ -630,7 +642,7 @@ const glyphs={
   '5':'74717','6':'74757','7':'71122','8':'75757','9':'75717',
   '+':'02720','-':'00700'
 }
-function label(t,[start,y,str,coin]){
+function label(t,[start,y,str,coin,crit]){
   const u=Math.max(0,(t-start)/510)
   if(u>=1)return
   const size=str.length>7?1:2
@@ -643,7 +655,7 @@ function label(t,[start,y,str,coin]){
   for(const char of str){
     const rows=glyphs[char]
     if(rows)for(let j=0;j<5;j++)for(let i=0;i<3;i++){
-      if(rows[j]&(4>>i))r(x+i*size,y+j*size,size,size,coin?'#ffcb51':'#fff4db')
+      if(rows[j]&(4>>i))r(x+i*size,y+j*size,size,size,coin?'#ffcb51':crit?'#ff8958':'#fff4db')
     }
     x+=size*4
   }
@@ -833,7 +845,7 @@ function miner(t,a,fall,age){
   const idle=!calm&&age>350?Math.round(Math.sin(t/430)):0
   const recoil=age>45&&age<185?Math.sin((age-45)*Math.PI/140):0
   ctx.translate(Math.round(2*a-recoil),idle+Math.round(3*a-recoil))
-  if(s.max>=550){
+  if(s.max>=550||s.gear[1]){
     r(-20,-24,10,17,ink);r(-18,-22,7,13,'#875145')
     r(-18,-20,7,2,trim);r(-17,-15,2,3,cream)
   }
@@ -949,7 +961,7 @@ function ui(items=[]){
   notices.push(...items)
   if(Date.now()>=until&&notices.length){
     const item=notices.shift()
-    note='✦ '+item[1]+(item[3]?'! · ':'! +10 ◉ · ')+item[2];until=Date.now()+3000}
+    note='✦ '+item[1]+(item[3]?'! · ':'! +'+(10+5*s.gear[6])+' ◉ · ')+item[2];until=Date.now()+3000}
   $('money').textContent='◉ '+fmt(s.c)
   $('depth').textContent=fmt(s.d)+' м'
   $('rock').textContent=rockName(layer()).toUpperCase()
@@ -959,7 +971,7 @@ function ui(items=[]){
   $('power').textContent=testing&&s.infinite?'ϟ ∞':'ϟ '+fmt(s.e)+ ' / '+fmt(s.max)
   $('energy').max=s.max
   $('energy').value=s.e
-  tabs[0].classList.toggle('ready',prices(s).some((p,i)=>s.c>=p&&(i!==2||!s.auto)))
+  tabs[0].classList.toggle('ready',prices(s).some((p,i)=>s.c>=p&&(i!==2||!s.auto)&&(i!==3||s.auto)))
   $('msg').classList.toggle('found',Date.now()<until)
   const next=finds.find(a=>a[0]>s.d&&(a[3]?a[0]>s.best:!s.found.includes(a[0])))
   $('msg').textContent=network.message?network.message:Date.now()<until?note:!s.e?'Нет энергии · Нажми для подробностей':!s.d?'Нажми на шахту, чтобы копать':(s.auto?'Удерживай для серии':'Урон '+s.hit)+(next?' · До находки '+(next[0]-s.d)+' м':' · Глубже!')
@@ -969,16 +981,38 @@ const card=(label,value)=>'<div class="card row">'+label+'<b>'+value+'</b></div>
 const action=(n,label)=>'<button class="action" data-view="'+n+'">'+label+'</button>'
 let amount=1
 function selectAmount(n){amount=n===0?Infinity:n;show(0)}
+let category=0
+const upgradeNames=['Кирка','Энергия','Удержание','Перчатки','Рюкзак','Фонарик','Точность','Сила','Выносливость','Магнит']
+const gearIcons=[
+'M2 6h2V2h2v5h1V1h2v6h1V2h2v6h1V4h2v8h-2v3H5v-3H2z',
+'M5 1h6v3h3v11H2V4h3zm2 2v1h2V3zM4 9v4h8V9z',
+'M4 1h8v4h2v4h-3v6H5V9H2V5h2zm2 2v3h4V3z',
+'M6 1h4v2h3v3h2v4h-2v3h-3v2H6v-2H3v-3H1V6h2V3h3zM4 4v8h8V4zM7 7h2v2H7z',
+'M8 0h2v5l5-2-3 5 4 3-6 1-3 4-1-5H0l4-4-2-5 5 3z',
+'M6 1h4v2h4v12H2V3h4zM4 5v8h8V5zM5 9h6v3H5z',
+'M1 2h5v8h4V2h5v10h-2v2h-2v1H5v-1H3v-2H1z']
+function gearIcon(i){
+ if(i<3)return icon([0,3,4][i])
+ return '<svg aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="'+['#e5a060','#90cfbd','#ffc34e','#ff8958','#ffc34e','#90cfbd','#ed8362'][i-3]+'" fill-rule="evenodd" d="'+gearIcons[i-3]+'"/></svg>'
+}
 function shop(){
-  let html='<div id="receipt" role="status" hidden></div><b>◉ '+fmt(s.c)+'</b> · Баланс<div class="batch">'+[1,10,Infinity].map(n=>
-    '<button data-qty="'+(n===Infinity?0:n)+'" aria-pressed="'+(amount===n)+'">'+(n===Infinity?'MAX':'×'+n)+'</button>').join('')+'</div>'
-  ;['Кирка','Энергия','Удержание'].forEach((title,i)=>{
-    const {cost,count}=quote(i,amount)
-    const owned=i===2&&s.auto
-    const desc=['Урон '+fmt(s.hit)+' → '+fmt(s.hit+count),'Лимит '+fmt(s.max)+' → '+fmt(s.max+50*count)+'<br>Сразу +'+fmt(50*count)+' ϟ','Серия ударов одним касанием'][i]
-    html+='<article class="card row '+(!owned&&s.c>=cost?'available':'')+'">'+icon([0,3,4][i])+'<div>'+title+(i===2?'':' ×'+count)+'<small>'+desc+(s.c<cost&&!owned?'<br><em>Не хватает '+fmt(cost-s.c)+' ◉</em>':'')+'</small></div>'+(owned?'<i>Открыто</i>':'<button data-buy="'+i+'" data-num="'+count+'" '+(s.c<cost?'disabled':'')+'>'+fmt(cost)+' ◉</button>')+'</article>'
-  })
-  return html+'<small>Прокачка действует до конца сезона.</small>'
+ let html='<div id="receipt" role="status" hidden></div><b>◉ '+fmt(s.c)+'</b> · Баланс<div class="gearTabs">'+
+ ['Инструменты','Экипировка','Навыки'].map((name,k)=>'<button data-gear="'+k+'" aria-pressed="'+(k===category)+'">'+name+'</button>').join('')+'</div><div class="batch">'+
+ [1,10,Infinity].map(n=>'<button data-qty="'+(n===Infinity?0:n)+'" aria-pressed="'+(amount===n)+'">'+(n===Infinity?'MAX':'×'+n)+'</button>').join('')+'</div>'
+ for(const i of [[0,1,2],[3,4,5,9],[6,7,8]][category]){
+   const {cost,count}=quote(i,amount)
+   const owned=i===2?s.auto:!count
+   const lv=i>=3?s.gear[i-3]:[s.hit,(s.max-500-(s.bonus||0))/50,s.auto][i]
+   const delta=(v,k,u='')=>fmt(v)+(owned?'':' → '+fmt(v+k*count))+u
+   const desc=['Урон '+delta(s.hit,1),'Лимит '+delta(s.max,50)+' · сразу +'+50*count+' ϟ','Зажми для серии ударов',
+    'Между ударами '+delta(repeatMs(),-6,' мс')+(s.auto?'':' · нужно удержание'),
+    'За метр +'+delta(lv,1,' ◉'),'Жила ×3 · шанс '+delta(2+lv,1,'%'),
+    'Шанс крита '+delta(3+2*lv,2,'%'),'Урон крита '+delta(200+20*lv,20,'%')+' · округляется вниз',
+    'Бесплатный удар · шанс '+delta(2*lv,2,'%'),'За премиальную находку '+delta(10+5*lv,5,' ◉')][i]
+   const blocked=i===3&&!s.auto
+   html+='<article class="card row gearCard '+(!blocked&&!owned&&s.c>=cost?'available':'')+'">'+gearIcon(i)+'<div>'+upgradeNames[i]+(i===2?'':' · '+lv+(i>=3?'/10':''))+'<small>'+desc+(s.c<cost&&!owned&&!blocked?'<br><em>Не хватает '+fmt(cost-s.c)+' ◉</em>':'')+'</small></div>'+(owned?'<i>'+(i===2?'Открыто':'Макс.')+'</i>':'<button data-buy="'+i+'" data-num="'+count+'" '+(blocked||s.c<cost?'disabled':'')+'>'+(count>1?'×'+count+'<br>':'')+fmt(cost)+' ◉</button>')+'</article>'
+ }
+ return html+'<small>Прокачка действует до конца сезона.</small>'
 }
 // One cell per pixel. Same palette for every recovered object.
 const relics={
@@ -1107,7 +1141,12 @@ function refresh(){
 function dig(){
   if(refresh()||!network.ready||panel.open){stop();return}
   const hit=mine()
-  if(hit){enqueue('dig');effect(hit);ui(hit.items)}
+  if(hit){enqueue('dig');effect(hit)
+    if((hit.vein||hit.free)&&Date.now()>=until&&!hit.items.length){
+      note=hit.vein?'Золотая жила · добыча ×3':'Выносливость · энергия сохранена'
+      until=Date.now()+850
+    }
+    ui(hit.items)}
   if(!s.e){stop();show(4)}
 }
 pit.onpointerdown=e=>{
@@ -1116,7 +1155,7 @@ pit.onpointerdown=e=>{
   pit.setPointerCapture(e.pointerId)
   stop()
   dig()
-  if(s.auto&&s.e&&!panel.open)hold=setInterval(dig,repeatMs)
+  if(s.auto&&s.e&&!panel.open)hold=setInterval(dig,repeatMs())
 }
 pit.onlostpointercapture=pit.onpointerup=pit.onpointercancel=window.onblur=stop
 document.onvisibilitychange=()=>{stop();refresh();ui()}
@@ -1136,6 +1175,7 @@ document.addEventListener('click',e=>{
   }
   if(b.id==='close'||b.hasAttribute('data-close'))hide()
   else if(b.hasAttribute('data-view'))show(Number(b.dataset.view))
+  else if(b.hasAttribute('data-gear')){category=Number(b.dataset.gear);show(0)}
   else if(b.hasAttribute('data-qty'))selectAmount(Number(b.dataset.qty))
   else if(network.ready&&b.hasAttribute('data-buy')&&purchase(Number(b.dataset.buy),Number(b.dataset.num))){
     enqueue('buy',Number(b.dataset.num),Number(b.dataset.buy))
@@ -1144,7 +1184,7 @@ document.addEventListener('click',e=>{
     const receipt=$('receipt')
     receipt.hidden=false
     if(!calm)receipt.animate?.([{opacity:.4,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:180})
-    receipt.textContent=['Кирка · урон '+s.hit,'Энергия · лимит '+s.max,'Удержание открыто'][Number(b.dataset.buy)]
+    receipt.textContent=upgradeNames[Number(b.dataset.buy)]+' · куплено ×'+b.dataset.num
     setTimeout(()=>receipt.hidden=true,1600)
   }
 })
