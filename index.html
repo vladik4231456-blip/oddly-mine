@@ -4,7 +4,8 @@ if(/(?:^|[?#&])tgWebApp(?:Data|Version|Platform)=/.test(location.hash+location.s
   document.write('<script src="https://telegram.org/js/telegram-web-app.js?65"><\/script>')
 }
 </script>
-<link rel="stylesheet" href="./shaft/style.css?layers">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@500;600;700;800;900&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="./shaft/style.css?lantern">
 <style>
 #descent:not([hidden]){position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;background:#111020;color:#ffc04a;text-align:center;z-index:100;font:bold 16px monospace}
 #descent svg{width:128px;shape-rendering:crispEdges}
@@ -15,4 +16,4 @@ if(/(?:^|[?#&])tgWebApp(?:Data|Version|Platform)=/.test(location.hash+location.s
 <section id="pit"><canvas width="180" height="230"></canvas><aside><small id="rock"></small><h1 id="depth"></h1><span id="health"></span><br><progress id="hp"></progress></aside><div id="msg"></div></section>
 <footer><div class="row"><b id="power"></b><small id="timer"></small></div><progress id="energy"></progress><nav><button data-view="0">Прокачка</button><button data-view="1">Находки</button><button data-view="2">Рекорды</button></nav></footer></main>
 <dialog aria-labelledby="heading" id="panel"><button id="close" aria-label="Закрыть">✕</button><div id="body"></div></dialog>
-<script type="module" src="./shaft/mine.js?playtest-start"></script></html>
+<script type="module" src="./shaft/mine.js?lantern"></script></html>

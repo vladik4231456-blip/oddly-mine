@@ -53,7 +53,7 @@ const extras=best=>finds.filter(([d,,,extra])=>extra&&best>=d).length
 const rocks=['Земля','Сланец','Гранит','Базальт','Обсидиан','Малахит','Янтарь','Аметист','Каменная соль','Лазурит','Магнетит','Киноварь','Лёд','Магма','Космолит','Звёздная пыль','Тёмный кварц','Плазмит','Бездна','Солнечный камень','Антиматерия']
 const rockIndex=n=>n<rocks.length?n:15+(n-15)%(rocks.length-15)
 const rockName=n=>rocks[rockIndex(n)]+(n<rocks.length?'':' · '+(1+Math.floor((n-15)/(rocks.length-15))))
-const colors=['#854938','#484668','#704b60','#384458','#573c70','#18564e','#8d4a20','#56318a','#905973','#25458a','#303245','#802f41','#346383','#632537','#342350','#284575','#483257','#752c59','#132e42','#854127','#362060']
+const colors=['#795447','#40516a','#695465','#344962','#503d62','#285b58','#916237','#524771','#866270','#2b5173','#3d465d','#773f48','#40738a','#823e38','#383559','#345379','#594969','#753d58','#254359','#845334','#413b69']
 const fresh=()=>({d:0,e:500,max:500,hit:1,auto:0,c:0,h:0,earned:0})
 // Playtest economy starts in the first public season.
 const revisedEconomy=p=>preview||p.week>=2974
@@ -527,7 +527,7 @@ async function friends(offset=0){
 ;
 // art
 // Palette, wall patterns and equipment are independent of game state.
-const veins=['#ffbb72','#99bfff','#ffcdac','#95cedd','#cf93ff','#51ffb2','#ffca45','#d897ff','#ffcede','#59c4ff','#bcc4df','#ff715e','#bbfbff','#ff942b','#ff78e4','#91dfff','#ddacff','#ff72a7','#42efc5','#ffdc5e','#c38aff']
+const veins=['#e5a165','#8daac8','#efb386','#78b3ce','#b295cb','#78c5a5','#ffc34e','#b295cb','#e6aca4','#78b3ce','#8daac8','#dc7361','#a5d7dd','#e5a165','#b295cb','#78b3ce','#b295cb','#dc7361','#78c5a5','#ffc34e','#b295cb']
 function wall(r,x,y,q,k){
   const v=veins[k],l='#ffffff38',d='#0a081d55'
   const dot=(a,b,w,h,c)=>r(x+a,y+b,w,h,c)
@@ -559,7 +559,7 @@ function wall(r,x,y,q,k){
 }
 const tier=hit=>[3,5,8,12,18].filter(n=>hit>=n).length
 function pick(r,hit,t){
-  const k=tier(hit),metal=['#bd7742','#9692a5','#73aede','#ffac30','#59e5ca','#e76cff'][k]
+  const k=tier(hit),metal=['#ce9056','#8daac8','#78b3ce','#ffc34e','#78c5a5','#b295cb'][k]
   r(-2,-27,4,35,k<3?'#ac6238':'#453454')
   r(-2,-19,1,24,'#e5a060')
   r(-12,-27,24,5,metal);r(-9,-29,18,3,k?'#effaff':'#f4c681')
@@ -617,8 +617,8 @@ function effect(hit){
     particles.push([114,178,(Math.random()-.5)*5,-1.2-Math.random()*3.8,chip?colors[current]:i%2?'#ffcd54':'#fff4d6',chip?3:1])
   }
   if(particles.length>64)particles.splice(0,particles.length-64)
-  labels[0]=[impact,119,'-'+hit.damage,false]
-  if(hit.coins)labels[1]=[impact,103,'+'+hit.coins,true]
+  labels[0]=[impact,121,'-'+hit.damage,false]
+  if(hit.coins)labels[1]=[impact,106,'+'+hit.coins,true]
 }
 const glyphs={
   '0':'75557','1':'26227','2':'71747','3':'71717','4':'55711',
@@ -630,10 +630,10 @@ function label(t,[start,y,str,coin]){
   if(u>=1)return
   const size=str.length>7?1:2
   const width=(str.length*4-1)*size+(coin?10:0)
-  let x=90-Math.floor(width/2)
+  let x=(coin?73:109)-Math.floor(width/2)
   y-=Math.round(7*u)
   ctx.globalAlpha=Math.min(1,4*(1-u))
-  r(x-2,y-2,width+4,size*5+4,'#110f22')
+  r(x-2,y-2,width+4,size*5+4,'#101a2b')
   for(const char of str){
     const rows=glyphs[char]
     if(rows)for(let j=0;j<5;j++)for(let i=0;i<3;i++){
@@ -675,41 +675,114 @@ function cracks(){
 }
 
 function r(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+const ink='#101a2b',slate='#344966',gold='#ffc34e',cream='#fff0bb'
+function shaft(C,t,shift,W,H){
+  const top=230-H
+  r(-W,top,W*2,H,ink)
+  // Recessed gallery, ladder and timber braces
+  for(let side of [-1,1]){
+    const x=side<0?34:134
+    r(x,top,12,H,'#192943')
+    for(let j=178-shift%11;j>top-12;j-=11){
+      r(x,j,12,3,slate);r(x,j,12,1,'#506480')
+    }
+    for(let dx of [0,10])r(x+dx,top,2,H,'#263650')
+    for(let j=134-shift%74;j>top-30;j-=74){
+      const u=side<0?26:126
+      for(let k=0;k<19;k++){
+        const v=side<0?u+23-k:u+10+k
+        r(v,j+k,6,6,'#513842');r(v,j+k,2,4,'#976041')
+      }
+      r(u,j,34,8,ink);r(u,j,34,6,'#976041');r(u,j,34,2,'#d99a58')
+      r(u+8,j+3,10,1,'#684044');r(u+27,j+3,2,2,ink);r(u+4,j+3,2,2,ink)
+    }
+  }
+  // Faceted rock clusters; the outlines follow the shaft instead of a tile grid.
+  for(let j=Math.floor((top+shift)/16)-2;j<=Math.floor((180+shift)/16);j++){
+    for(let side of [-1,1]){
+      const seed=Math.abs(Math.imul(j+side*71,1597334677)>>>9)%101,y=j*16-shift
+      const edge=19+seed%14
+      const strip=(u,v,w,h,c)=>r(side<0?u:180-u-w,y+v,w,h,c)
+      strip(-W,0,W+edge,19,C)
+      strip(-W,0,W+edge-8,19,'#101a2b66')
+      for(let i=0;i<6;i++){
+        const end=edge+[0,3,5,5,2,-2][i]
+        strip(end-14,i*3,15,3,C)
+        strip(end-2,i*3,3,3,i<3?'#ffffff36':'#101a2b55')
+        strip(end+1,i*3,2,3,ink)
+      }
+      strip(edge-15,0,14,2,'#ffffff33');strip(edge-17,2,6,2,'#ffffff24')
+      strip(edge-14,11,7,3,'#101a2b77');strip(edge-17,9,5,2,ink)
+      if(seed%5===0)wall(r,side<0?edge-13:181-edge,y+1,seed%8,current)
+    }
+  }
+  // Sagging cable, a lost sock and a caged work light
+  const lamp=Math.min(89,Math.max(78,top+58))
+  for(let x=23;x<158;x++)r(x,lamp-10-Math.floor((x-90)**2/255),1,2,'#070e1c')
+  r(58,lamp-16,3,6,'#ce9056');r(57,lamp-11,6,10,'#b44b47')
+  r(54,lamp-4,7,5,'#b44b47');r(57,lamp-10,6,2,cream);r(53,lamp-3,3,4,cream)
+  r(93,lamp-10,2,9,slate)
+  for(let i=0;i<42;i++){
+    const w=5+i
+    r(94-w,lamp+4+i*2,w*2,2,['#ffca552e','#ffca5520','#ffca5516','#ffca550c'][Math.floor(i/11)])
+  }
+  r(89,lamp-4,10,3,slate);r(87,lamp-2,14,4,'#637991');r(85,lamp+1,18,3,ink)
+  r(89,lamp+4,10,4,gold);r(91,lamp+4,6,3,cream)
+  for(let i=0;i<17;i++)r(56+i*47%70,106+(i*19+Math.floor(t/110))%68,1,1,i%3?'#566177':'#e6ba71')
+  r(-W,180,W*2,50,ink)
+  for(let x=-90;x<W+90;x+=18){
+    const q=Math.abs(x*31)%13
+    r(x,180,18,6,C);r(x+2,185,15,5+q,C);r(x+5,189,8,q+6,C)
+    r(x+1,181,15,3,'#ffffff44');r(x+2,188,12,3,'#101a2b77')
+    r(x+5,184,5,2,'#101a2b66');r(x+8,190+q,4,5,ink)
+  }
+  r(47,180,88,2,'#d9b677');r(65,180,55,1,cream)
+}
+function miner(t,a,fall,age){
+  const skin='#eb9a65',light='#ffd297',hair='#603945',blue='#3974a0',sky='#78b3ce'
+  ctx.save()
+  ctx.translate(76,Math.round(179-9*fall*fall))
+  for(let x of [-13,3]){
+    r(x,-11,11,12,ink);r(x+2,-11,7,7,slate);r(x,-5,14,6,ink)
+    r(x+2,-4,10,3,'#875145');r(x+2,-4,5,1,'#c58150')
+  }
+  ctx.translate(0,age>350?Math.round(Math.sin(t/430)):Math.round(a*2))
+  r(-14,-24,24,17,ink);r(-12,-24,20,13,blue)
+  r(-10,-23,4,12,slate);r(2,-23,4,12,sky)
+  r(-13,-12,24,4,ink);r(1,-12,6,3,gold)
+  r(-16,-23,10,13,ink);r(-14,-22,6,9,blue);r(-14,-21,3,6,sky)
+  r(-13,-13,6,4,hair);r(-12,-13,5,2,skin)
+  ctx.save();ctx.translate(Math.round(3*a),0)
+  r(-13,-39,28,17,ink);r(-9,-25,21,5,ink)
+  r(-11,-37,24,13,skin);r(-1,-36,14,9,light)
+  r(-12,-37,11,8,hair);r(-11,-30,6,6,hair);r(-7,-32,5,5,skin)
+  r(-6,-31,2,2,hair);r(11,-31,6,5,ink);r(11,-31,5,3,skin)
+  r(1,-35,12,5,cream);r(7,-35,3,5,ink);r(1,-36,12,t%3800<130?6:2,ink)
+  r(3,-26,7,2,ink);r(-2,-24,12,2,hair);r(-4,-26,3,3,hair)
+  r(-17,-44,32,8,ink);r(-14,-49,26,8,ink);r(-10,-52,18,5,ink)
+  r(-15,-44,28,6,'#d47c35');r(-12,-47,23,7,gold);r(-9,-50,15,7,gold)
+  r(-8,-49,9,2,cream);r(-12,-46,3,3,cream);r(2,-49,2,9,'#d47c35')
+  r(-18,-41,37,5,ink);r(-16,-40,33,2,gold)
+  r(8,-48,9,10,ink);r(10,-46,6,6,gold);r(12,-45,4,4,cream)
+  ctx.restore()
+  r(5,-21,13,9,ink);r(6,-20,10,6,blue);r(7,-20,7,2,sky)
+  ctx.drawImage(pickFrame(s.hit,Math.round(a*8)),18-38,-18-38)
+  r(14,-22,8,8,ink);r(15,-21,6,6,skin);r(15,-21,5,3,light)
+  ctx.restore()
+}
 function draw(t){
 const dt=Math.min(3,(t-last)/16.67);last=t
-const age=t-impact,fall=Math.max(0,1-(t-broken)/150),a=Math.max(0,1-Math.abs(age-32)/(age<32?32:108))
+const age=Math.max(0,t-impact),fall=Math.max(0,1-Math.max(0,t-broken)/150),a=Math.max(0,1-Math.abs(age-32)/(age<32?32:108))
 const canvas=ctx.canvas,w=canvas.clientWidth,h=canvas.clientHeight
 if(!w||!h){requestAnimationFrame(draw);return}
 const scale=Math.min(w/180,h/200),W=Math.round(w/scale),H=Math.round(h/scale)
 if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
 ctx.save();ctx.translate(Math.floor((W-180)/2),H-230)
-let C=rockColor(t),D='#110f22',Y='#ffba35',T='#5af1df'
-const zone=Math.min(4,Math.floor(layer()/3))
-r(-W,230-H,W*2,H,['#110f22','#17102a','#081f29','#1b1624','#260f24'][zone])
-const shift=Math.round(scrollYMine-12*fall*fall)
+const C=rockColor(t)
 if(fall>.55)ctx.translate(Math.round(Math.sin(t/6)*fall),1)
-for(let i=0;i<30;i++){let x=i*47%180,y=(i*83+230-Math.floor(t/65)%230)%230;r(x,y,1,1,'#574558')}
-const left=Math.floor((180-W)/24)-1,right=Math.ceil((180+W)/24)+1
-for(let row=Math.floor((230-H+shift)/12)-1;row<=Math.floor((179+shift)/12);row++)for(let j=left;j<right;j++){
-let q=((row*71+j*53)%101+101)%101,x=j*12,y=row*12-shift
-if(y<180&&j>1+q%2&&j<13-q%2)continue
-r(x,y,12,12,C);r(x,y,12,3,'#ffffff14');r(x+q%8,y+5,4,3,'#150c2566');r(x,y+10,10,2,'#140c2244');wall(r,x,y,q,current)}
-for(let x of [30,143]){r(x,230-H,8,H-50,'#49273a');r(x,230-H,3,H-50,'#955539');for(let y=163-shift%65;y>220-H;y-=65){r(x-1,y,10,7,'#363348');r(x+3,y+2,2,2,'#aba1a3')}}
-for(let beam=117-shift%100;beam>210-H;beam-=100){
-ctx.save();ctx.translate(0,beam-87)
-r(22,87,136,7,['#6d403a','#53364b','#325461','#42475b','#652846'][zone]);r(22,87,136,2,'#ac6742')
-for(let x of [44,136]){r(x,94,1,10,'#c38a55');for(let k=17;k>3;k-=4)r(x-k,109-k,k*2,k*2,'#ff912612');r(x-4,104,9,11,Y);r(x-2,105,5,8,['#fff6b8','#f2dfff','#94ffff','#d1dfff','#ffad71'][zone])}
-ctx.restore()}
-r(-W,180,2*W,50,C);for(let x=-W;x<W;x+=14)r(x,189+Math.abs(x%13),9,3,"#100e2533");r(40,180,100,3,'#ffcf80');cracks()
-ctx.save();ctx.translate(76,Math.round(179+a*2-9*fall*fall-2*Math.sin(fall*Math.PI*2)))
-r(-11,-9,9,10,D);r(3,-9,9,10,D);if(age>350)ctx.translate(0,Math.round(Math.sin(t/430)))
-r(-10,-24,20,19,'#317c96');r(-7,-23,3,13,T);r(4,-23,3,13,T);r(-11,-13,22,4,'#673635');r(-2,-13,5,4,Y)
-r(-10,-40,24,17,'#ef9962');r(-11,-34,6,9,'#9b503d');r(7,-35,3,t%3600<130?1:5,D);r(5,-26,9,3,D)
-r(-12,-47,25,10,Y);r(-8,-51,17,5,Y);r(-15,-41,32,5,'#ff8b21');r(5,-48,9,9,'#51404b');r(7,-46,5,5,'#fffcca')
-r(9,-21,10,7,'#ff9861')
-ctx.drawImage(pickFrame(s.hit,Math.round(a*8)),18-38,-18-38)
-r(15,-21,6,6,'#a65036');r(15,-21,5,4,'#ffb476')
-ctx.restore()
+shaft(C,t,Math.round(scrollYMine-12*fall*fall),W,H)
+cracks()
+miner(t,a,fall,age)
 let alive=0
 for(const p of particles){
   p[0]+=p[2]*dt;p[1]+=p[3]*dt;p[3]+=.28*dt

@@ -14,7 +14,7 @@ export const extras=best=>finds.filter(([d,,,extra])=>extra&&best>=d).length
 export const rocks=['Земля','Сланец','Гранит','Базальт','Обсидиан','Малахит','Янтарь','Аметист','Каменная соль','Лазурит','Магнетит','Киноварь','Лёд','Магма','Космолит','Звёздная пыль','Тёмный кварц','Плазмит','Бездна','Солнечный камень','Антиматерия']
 export const rockIndex=n=>n<rocks.length?n:15+(n-15)%(rocks.length-15)
 export const rockName=n=>rocks[rockIndex(n)]+(n<rocks.length?'':' · '+(1+Math.floor((n-15)/(rocks.length-15))))
-export const colors=['#854938','#484668','#704b60','#384458','#573c70','#18564e','#8d4a20','#56318a','#905973','#25458a','#303245','#802f41','#346383','#632537','#342350','#284575','#483257','#752c59','#132e42','#854127','#362060']
+export const colors=['#795447','#40516a','#695465','#344962','#503d62','#285b58','#916237','#524771','#866270','#2b5173','#3d465d','#773f48','#40738a','#823e38','#383559','#345379','#594969','#753d58','#254359','#845334','#413b69']
 export const fresh=()=>({d:0,e:500,max:500,hit:1,auto:0,c:0,h:0,earned:0})
 // Playtest economy starts in the first public season.
 export const revisedEconomy=p=>preview||p.week>=2974

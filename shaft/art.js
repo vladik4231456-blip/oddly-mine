@@ -1,5 +1,5 @@
 // Palette, wall patterns and equipment are independent of game state.
-const veins=['#ffbb72','#99bfff','#ffcdac','#95cedd','#cf93ff','#51ffb2','#ffca45','#d897ff','#ffcede','#59c4ff','#bcc4df','#ff715e','#bbfbff','#ff942b','#ff78e4','#91dfff','#ddacff','#ff72a7','#42efc5','#ffdc5e','#c38aff']
+const veins=['#e5a165','#8daac8','#efb386','#78b3ce','#b295cb','#78c5a5','#ffc34e','#b295cb','#e6aca4','#78b3ce','#8daac8','#dc7361','#a5d7dd','#e5a165','#b295cb','#78b3ce','#b295cb','#dc7361','#78c5a5','#ffc34e','#b295cb']
 export function wall(r,x,y,q,k){
   const v=veins[k],l='#ffffff38',d='#0a081d55'
   const dot=(a,b,w,h,c)=>r(x+a,y+b,w,h,c)
@@ -31,7 +31,7 @@ export function wall(r,x,y,q,k){
 }
 export const tier=hit=>[3,5,8,12,18].filter(n=>hit>=n).length
 export function pick(r,hit,t){
-  const k=tier(hit),metal=['#bd7742','#9692a5','#73aede','#ffac30','#59e5ca','#e76cff'][k]
+  const k=tier(hit),metal=['#ce9056','#8daac8','#78b3ce','#ffc34e','#78c5a5','#b295cb'][k]
   r(-2,-27,4,35,k<3?'#ac6238':'#453454')
   r(-2,-19,1,24,'#e5a060')
   r(-12,-27,24,5,metal);r(-9,-29,18,3,k?'#effaff':'#f4c681')
