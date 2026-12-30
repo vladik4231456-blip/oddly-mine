@@ -1,5 +1,6 @@
 export const testing=window.location.pathname.endsWith('/test.html')
-const tg=testing?null:window.Telegram?.WebApp
+export const preview=window.location.pathname.endsWith('/balance.html')
+const tg=testing||preview?null:window.Telegram?.WebApp
 const user=tg?.initDataUnsafe?.user
 // Display only. Never use these fields for permissions or server identity.
 export const profile={

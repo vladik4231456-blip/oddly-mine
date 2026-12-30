@@ -1,6 +1,7 @@
 // platform
 const testing=window.location.pathname.endsWith('/test.html')
-const tg=testing?null:window.Telegram?.WebApp
+const preview=window.location.pathname.endsWith('/balance.html')
+const tg=testing||preview?null:window.Telegram?.WebApp
 const user=tg?.initDataUnsafe?.user
 // Display only. Never use these fields for permissions or server identity.
 const profile={
@@ -55,7 +56,7 @@ const rockName=n=>rocks[rockIndex(n)]+(n<rocks.length?'':' · '+(1+Math.floor((n
 const colors=['#854938','#484668','#704b60','#384458','#573c70','#18564e','#8d4a20','#56318a','#905973','#25458a','#303245','#802f41','#346383','#632537','#342350','#284575','#483257','#752c59','#132e42','#854127','#362060']
 const fresh=()=>({d:0,e:500,max:500,hit:1,auto:0,c:0,h:0,earned:0})
 // Week 2975 starts on 2027-01-04 at 00:00 Moscow time.
-const revisedEconomy=p=>p.week>=2975
+const revisedEconomy=p=>preview||p.week>=2975
 const blockCoins=(p,l)=>2+(revisedEconomy(p)?Math.min(5,l)+Math.floor(Math.max(0,l-5)/6):l)
 const prices=p=>{
   const m=(p.max-500-(p.bonus||0))/50
@@ -71,7 +72,7 @@ const firstMonday=Date.parse('2026-12-28T00:00:00+03:00')
 
 
 // The test build never reads or writes the player's storageKey.
-const storageKey=testing?'oddly.mine.lab.04':'oddly.mine.01'
+const storageKey=preview?'oddly.mine.balance.jan':testing?'oddly.mine.lab.04':'oddly.mine.01'
 const repository={
   load(){return JSON.parse(localStorage.getItem(storageKey))},
   persist(state){localStorage.setItem(storageKey,JSON.stringify(state))}

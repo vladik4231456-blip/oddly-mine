@@ -1,3 +1,4 @@
+import {preview} from './platform.js'
 export const finds=[[5,'Каменный пельмень','Варить ещё 65 миллионов лет.'],[12,'Пульт','Вот он где.'],[25,'Шахтёр','Он копает вверх.'],[50,'Холодильник','Внутри светло. Снаружи 400 градусов.'],[100,'Остановка','Автобус ушёл в меловом периоде.'],[200,'Древний ноутбук','Обновление 97%.'],[500,'Розетка','Заземление идеальное.'],[1000,'Сервер игры','Кирку убери.'],
 [8,'Левый носок','Правый всё ещё в стиралке.',true],
 [18,'Чайник','Накипь старше динозавров.',true],
@@ -16,7 +17,7 @@ export const rockName=n=>rocks[rockIndex(n)]+(n<rocks.length?'':' · '+(1+Math.f
 export const colors=['#854938','#484668','#704b60','#384458','#573c70','#18564e','#8d4a20','#56318a','#905973','#25458a','#303245','#802f41','#346383','#632537','#342350','#284575','#483257','#752c59','#132e42','#854127','#362060']
 export const fresh=()=>({d:0,e:500,max:500,hit:1,auto:0,c:0,h:0,earned:0})
 // Week 2975 starts on 2027-01-04 at 00:00 Moscow time.
-export const revisedEconomy=p=>p.week>=2975
+export const revisedEconomy=p=>preview||p.week>=2975
 export const blockCoins=(p,l)=>2+(revisedEconomy(p)?Math.min(5,l)+Math.floor(Math.max(0,l-5)/6):l)
 export const prices=p=>{
   const m=(p.max-500-(p.bonus||0))/50
