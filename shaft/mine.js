@@ -369,7 +369,10 @@ paths.push(
 'M1 1h14v14H1zM3 5v9h4V5zm6 0v9h4V5zM6 2v2h4V2z',
 'M0 2h16v12H0zM2 5v4h12V5zm2 1h2v2H4zm6 0h2v2h-2zM4 11v2h8v-2z',
 'M1 1h14v10H9v5H7v-5H1zM7 2v4H4l4 4 4-4H9V2z')
-function icon(i){return '<svg aria-hidden="true" viewBox="0 0 16 16"><path fill="currentColor" fill-rule="evenodd" d="'+paths[i]+'"/></svg>'}
+function icon(i){
+  const accents=['M3 3h6v2H3zM2 12h2v2H2z','M2 6h12v2H2zM7 9h2v3H7z','M5 3h6v4H5zM7 7h2v2H7z','M8 2h2v3H8zM6 5h2v3H6z','M6 3h1v5H6zM9 6h2v2H9z']
+  return '<svg aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="currentColor" fill-rule="evenodd" d="'+paths[i]+'"/><path fill="'+(i===1?'#90cfbd':'#ce9056')+'" d="'+accents[i]+'"/></svg>'
+}
 
 ;
 // board
@@ -567,12 +570,14 @@ function pick(r,hit,t){
   if(k>=2)r(-3,-28,6,7,'#414057')
   if(k>=3)r(-2,-27,4,4,metal)
   if(k>=4)for(const x of [-9,6])r(x,-32,3,5,metal)
+  if(hit>=24){r(-11,-31,22,3,'#78c5a5');r(-1,-18,2,9,'#ffc34e')}
+  if(hit>=32){r(-16,-28,4,11,'#ffc34e');r(12,-28,4,11,'#ffc34e')}
   if(k===5){r(-6,-34,12,6,'#fffada');r(Math.round(Math.sin(t/350)*3)-2,-33,4,4,'#29132d')}
 }
 // Rasterize each pose once on the same integer grid as the miner.
 const poses=new Map()
 function pickFrame(hit,frame){
-  const key=tier(hit)*10+frame
+  const key=(tier(hit)+Number(hit>=24)+Number(hit>=32))*10+frame
   if(poses.has(key))return poses.get(key)
   const sprite=document.createElement('canvas')
   sprite.width=sprite.height=76
@@ -677,6 +682,26 @@ function cracks(){
 
 function r(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
 const ink='#101a2b',slate='#344966',gold='#ffc34e',cream='#fff0bb'
+const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+function strataDetail(strip,seed){
+  if(current<2&&seed%3===0){
+    for(let i=0;i<5;i++){
+      strip(4+i*3,2+i%3,4,3,'#446148')
+      strip(5+i*3,2+i%3,2,1,'#93a661')
+    }
+    for(let i=0;i<6;i++)strip(12+(i>>1),5+i*2,i<3?2:1,2,'#ac784e')
+    strip(11,10,3,1,'#ac784e')
+  }else if(seed%4===1){
+    for(let i=0;i<5;i++)strip(6+i*2,3+i*2,3,2,'#101a2b99')
+    strip(12,6,6,1,ink)
+  }else if(current>=3&&seed%3===0){
+    for(let i=0;i<3;i++){
+      strip(6+3*i,9-i*2,4,4,slate)
+      strip(6+3*i,9-i*2,3,2,current%2?'#ce9056':'#78b3ce')
+      strip(6+3*i,9-i*2,1,1,cream)
+    }
+  }
+}
 function shaft(C,t,shift,W,H){
   const top=230-H
   r(-W,top,W*2,H,ink)
@@ -693,6 +718,17 @@ function shaft(C,t,shift,W,H){
     r(106,y+5,3,7,'#162439')
     r(105,y+12,5,2,'#674c3c')
   }
+  // Offset conduit and occasional junction box in the back gallery.
+  const pipe=current%2?116:58
+  r(pipe,top,5,H,'#25344a');r(pipe+1,top,1,H,'#34445a')
+  for(let y=178-rear%128;y>top-128;y-=128){
+    for(let i=0;i<4;i++)r(pipe-1,y+i*32,7,3,'#45526a')
+    r(pipe-5,y+12,15,16,ink);r(pipe-4,y+13,13,13,'#364458')
+    for(let i=0;i<3;i++)r(pipe-2,y+15+2*i,9,1,ink)
+    r(pipe+4,y+23,2,1,'#ce9056')
+    for(let i=0;i<12;i++)r(pipe+5+i,y+28+Math.floor(i*(12-i)/6),1,2,ink)
+  }
+  r(-W,top,W*2,H,'#050a1766')
   // Recessed gallery, ladder and timber braces
   for(let side of [-1,1]){
     const x=side<0?34:134
@@ -736,7 +772,14 @@ function shaft(C,t,shift,W,H){
       }else if(current%4===2){
         for(let n=0;n<6;n++)strip(edge-15+(seed+n*7)%14,2+n*2,2,2,n%2?'#ffffff33':'#101a2b77')
       }else if(current%4===3)strip(edge-6,2,2,12,'#101a2b88')
+      strataDetail(strip,seed)
       if(seed%5===0)wall(r,side<0?edge-13:181-edge,y+1,seed%8,current)
+    }
+  }
+  for(const x of [44,136]){
+    for(let y=170-shift%148;y>top-148;y-=148){
+      r(x-3,y,7,13,slate);r(x-2,y,5,1,'#94afc2')
+      for(let i=0;i<3;i++)r(x-2,y+2+i*4,5,2,'#ce9056')
     }
   }
   // Sagging cable, a lost sock and a caged work light
@@ -745,13 +788,21 @@ function shaft(C,t,shift,W,H){
   r(58,lamp-16,3,6,'#ce9056');r(57,lamp-11,6,10,'#b44b47')
   r(54,lamp-4,7,5,'#b44b47');r(57,lamp-10,6,2,cream);r(53,lamp-3,3,4,cream)
   r(93,lamp-10,2,9,slate)
+  ctx.save()
+  if(!calm)ctx.globalAlpha=.88+.08*Math.sin(t/263)+.04*Math.sin(t/67)
   for(let i=0;i<42;i++){
     const w=5+i
     r(94-w,lamp+4+i*2,w*2,2,['#ffca552e','#ffca5520','#ffca5516','#ffca550c'][Math.floor(i/11)])
   }
+  r(81,lamp,26,10,'#ffc34e12');r(86,lamp,16,12,'#ffc34e20')
+  ctx.restore()
   r(89,lamp-4,10,3,slate);r(87,lamp-2,14,4,'#637991');r(85,lamp+1,18,3,ink)
   r(89,lamp+4,10,4,gold);r(91,lamp+4,6,3,cream)
-  for(let i=0;i<17;i++)r(56+i*47%70,106+(i*19+Math.floor(t/110))%68,1,1,i%3?'#566177':'#e6ba71')
+  for(let i=0;i<19;i++){
+    const x=52+i*47%84+(calm?0:Math.round(3*Math.sin(t/820+i)))
+    const y=98+(i*19+(calm?0:Math.floor(t/(90+i*4))))%80
+    r(x,y,1,1,Math.abs(x-94)<(y-lamp)/2?'#e6ba71':'#344966')
+  }
   r(-W,180,W*2,50,ink)
   for(let x=-90;x<W+90;x+=18){
     const q=Math.abs(x*31)%13
@@ -769,35 +820,51 @@ function shaft(C,t,shift,W,H){
   r(111,182,7,1,'#d99a58')
 }
 function miner(t,a,fall,age){
+  const level=tier(s.hit)
+  const trim=['#d47c35','#b44b47','#78b3ce','#ffc34e','#78c5a5','#b295cb'][level]
   const skin='#eb9a65',light='#ffd297',hair='#603945',blue='#3974a0',sky='#78b3ce'
   ctx.save()
+  r(58,178,38,2,'#070e1c99');r(65,177,24,1,'#070e1c66')
   ctx.translate(76,Math.round(179-9*fall*fall))
   for(let x of [-13,3]){
     r(x,-11,11,12,ink);r(x+2,-11,7,7,slate);r(x,-5,14,6,ink)
     r(x+2,-4,10,3,'#875145');r(x+2,-4,5,1,'#c58150')
   }
-  const idle=age>350?Math.round(Math.sin(t/430)):0
+  const idle=!calm&&age>350?Math.round(Math.sin(t/430)):0
   const recoil=age>45&&age<185?Math.sin((age-45)*Math.PI/140):0
   ctx.translate(Math.round(2*a-recoil),idle+Math.round(3*a-recoil))
+  if(s.max>=550){
+    r(-20,-24,10,17,ink);r(-18,-22,7,13,'#875145')
+    r(-18,-20,7,2,trim);r(-17,-15,2,3,cream)
+  }
   r(-14,-24,24,17,ink);r(-12,-24,20,13,blue)
   r(-10,-23,4,12,slate);r(2,-23,4,12,sky)
   r(-13,-12,24,4,ink);r(1,-12,6,3,gold)
   r(-16,-23,10,13,ink);r(-14,-22,6,9,blue);r(-14,-21,3,6,sky)
   r(-13,-13,6,4,hair);r(-12,-13,5,2,skin)
-  ctx.save();ctx.translate(Math.round(3*a+idle),Math.round(a))
+  const look=!calm&&age>900&&t%7200<950
+  const nod=look?-2:Math.round(a)
+  ctx.save();ctx.translate(Math.round(3*a+idle),nod)
+  // Head lamp, cast in strips on the sprite grid.
+  for(let i=0;i<34;i++){
+    const y=-43+Math.round(i*(look?-.36:.24+.65*a))
+    const h=2+Math.floor(i*.38)
+    r(16+2*i,y-h,2,h*2,i<9?'#ffde8033':i<22?'#ffde8022':'#ffde8014')
+  }
   r(-13,-39,28,17,ink);r(-9,-25,21,5,ink)
   r(-11,-37,24,13,skin);r(-1,-36,14,9,light)
   r(-12,-37,11,8,hair);r(-11,-30,6,6,hair);r(-7,-32,5,5,skin)
   r(-6,-31,2,2,hair);r(11,-31,6,5,ink);r(11,-31,5,3,skin)
-  r(1,-35,12,5,cream);r(7,-35,3,5,ink);r(1,-36,12,t%3800<130?6:2,ink)
+  r(1,-35,12,5,cream);r(look?9:7,-35,3,look?3:5,ink);r(1,-36,12,t%3800<130?6:2,ink)
   r(3,-26,7,2,ink);r(-2,-24,12,2,hair);r(-4,-26,3,3,hair)
   r(-17,-44,32,8,ink);r(-14,-49,26,8,ink);r(-10,-52,18,5,ink)
   r(-15,-44,28,6,'#d47c35');r(-12,-47,23,7,gold);r(-9,-50,15,7,gold)
   r(-8,-49,9,2,cream);r(-12,-46,3,3,cream);r(2,-49,2,9,'#d47c35')
   r(-18,-41,37,5,ink);r(-16,-40,33,2,gold)
+  if(level){r(-15,-42,27,2,trim);r(-6,-47,3,3,trim)}
   r(8,-48,9,10,ink);r(10,-46,6,6,gold);r(12,-45,4,4,cream)
   ctx.restore()
-  ctx.translate(0,Math.round(-2*a-2*recoil))
+  ctx.translate(Math.round(2*a),Math.round(-2*a-2*recoil)+(look?2:0))
   r(5,-21,13,9,ink);r(6,-20,10,6,blue);r(7,-20,7,2,sky)
   ctx.drawImage(pickFrame(s.hit,Math.round(a*8)),18-38,-18-38)
   r(14,-22,8,8,ink);r(15,-21,6,6,skin);r(15,-21,5,3,light)
@@ -812,9 +879,14 @@ const scale=Math.min(w/180,h/200),W=Math.round(w/scale),H=Math.round(h/scale)
 if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
 ctx.save();ctx.translate(Math.floor((W-180)/2),H-230)
 const C=rockColor(t)
-if(fall>.55)ctx.translate(Math.round(Math.sin(t/6)*fall),1)
+if(!calm&&fall>.55)ctx.translate(Math.round(Math.sin(t/6)*fall),1)
 shaft(C,t,Math.round(scrollYMine-12*fall*fall),W,H)
 cracks()
+if(fall&&!calm){
+  ctx.save();ctx.globalAlpha=fall*.4
+  r(101,176,26,6,gold);r(108,172,12,10,cream)
+  ctx.restore()
+}
 miner(t,a,fall,age)
 let alive=0
 for(const p of particles){
@@ -1071,6 +1143,7 @@ document.addEventListener('click',e=>{
     show(0)
     const receipt=$('receipt')
     receipt.hidden=false
+    if(!calm)receipt.animate?.([{opacity:.4,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:180})
     receipt.textContent=['Кирка · урон '+s.hit,'Энергия · лимит '+s.max,'Удержание открыто'][Number(b.dataset.buy)]
     setTimeout(()=>receipt.hidden=true,1600)
   }
