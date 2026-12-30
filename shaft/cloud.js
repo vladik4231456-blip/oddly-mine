@@ -4,7 +4,7 @@ import {s} from './save.js'
 import {mine,purchase} from './game.js'
 
 let queue=[],rev=0,busy=false,notify=()=>{},timer,after=0,loaded=false
-const key='mine.pending.'+account
+const key='mine.pending.playtest.'+account
 let shownSummary=null,storageFailed=false
 function storageNotice(){
   if(storageFailed&&queue.length)network.message='Нет локальной копии · не закрывай игру'

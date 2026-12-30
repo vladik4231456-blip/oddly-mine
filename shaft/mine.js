@@ -55,8 +55,8 @@ const rockIndex=n=>n<rocks.length?n:15+(n-15)%(rocks.length-15)
 const rockName=n=>rocks[rockIndex(n)]+(n<rocks.length?'':' · '+(1+Math.floor((n-15)/(rocks.length-15))))
 const colors=['#854938','#484668','#704b60','#384458','#573c70','#18564e','#8d4a20','#56318a','#905973','#25458a','#303245','#802f41','#346383','#632537','#342350','#284575','#483257','#752c59','#132e42','#854127','#362060']
 const fresh=()=>({d:0,e:500,max:500,hit:1,auto:0,c:0,h:0,earned:0})
-// Week 2975 starts on 2027-01-04 at 00:00 Moscow time.
-const revisedEconomy=p=>preview||p.week>=2975
+// Playtest economy starts in the first public season.
+const revisedEconomy=p=>preview||p.week>=2974
 const blockCoins=(p,l)=>2+(revisedEconomy(p)?Math.min(5,l)+Math.floor(Math.max(0,l-5)/6):l)
 const prices=p=>{
   const m=(p.max-500-(p.bonus||0))/50
@@ -227,7 +227,7 @@ function failure(e){
 
 
 let queue=[],rev=0,busy=false,notify=()=>{},timer,after=0,loaded=false
-const key='mine.pending.'+account
+const key='mine.pending.playtest.'+account
 let shownSummary=null,storageFailed=false
 function storageNotice(){
   if(storageFailed&&queue.length)network.message='Нет локальной копии · не закрывай игру'

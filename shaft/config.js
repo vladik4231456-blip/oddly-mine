@@ -16,8 +16,8 @@ export const rockIndex=n=>n<rocks.length?n:15+(n-15)%(rocks.length-15)
 export const rockName=n=>rocks[rockIndex(n)]+(n<rocks.length?'':' · '+(1+Math.floor((n-15)/(rocks.length-15))))
 export const colors=['#854938','#484668','#704b60','#384458','#573c70','#18564e','#8d4a20','#56318a','#905973','#25458a','#303245','#802f41','#346383','#632537','#342350','#284575','#483257','#752c59','#132e42','#854127','#362060']
 export const fresh=()=>({d:0,e:500,max:500,hit:1,auto:0,c:0,h:0,earned:0})
-// Week 2975 starts on 2027-01-04 at 00:00 Moscow time.
-export const revisedEconomy=p=>preview||p.week>=2975
+// Playtest economy starts in the first public season.
+export const revisedEconomy=p=>preview||p.week>=2974
 export const blockCoins=(p,l)=>2+(revisedEconomy(p)?Math.min(5,l)+Math.floor(Math.max(0,l-5)/6):l)
 export const prices=p=>{
   const m=(p.max-500-(p.bonus||0))/50

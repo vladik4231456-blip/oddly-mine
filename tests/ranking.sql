@@ -9,7 +9,7 @@ CREATE OR REPLACE FUNCTION pg_temp.season_earned(p pg_temp.players)
 AS $function$
  select (p.coins + 10*(p.hit::numeric-1)*p.hit*(2*p.hit::numeric-1)/6
    + ((p.cap-500-p.bonus)/50::numeric)*(40+50*((p.cap-500-p.bonus)/50::numeric-1))
-   + case when p.season>=2975 then 10*m*(m-1)*(2*m-1) else 0 end
+   + case when p.season>=2974 then 10*m*(m-1)*(2*m-1) else 0 end
    + 35*p.auto)::bigint
  from (select (p.cap-500-p.bonus)/50::numeric as m) upgrades
  $function$
@@ -101,7 +101,7 @@ begin
      loop
       hp:=3+3*(p.d/20);
       exit when p.h<hp;
-      gain:=2+case when wk<2975 then p.d/20
+      gain:=2+case when wk<2974 then p.d/20
         else least(5,p.d/20)+greatest(0,p.d/20-5)/6 end;p.h:=p.h-hp;p.d:=p.d+1;
       if p.d=any(array[5,12,25,50,100,200,500,1000]) and not(p.d=any(p.found)) then
         p.found:=array_append(p.found,p.d);gain:=gain+10;
@@ -114,7 +114,7 @@ begin
  elsif cmd='buy' and idx between 0 and 2 and n between 1 and 100000 then
    while cnt<n loop
     cost:=case idx when 0 then 10::bigint*p.hit*p.hit when 1 then 40+2::bigint*(p.cap-500-p.bonus)
-      +case when wk>=2975 then 60::bigint*((p.cap-500-p.bonus)/50)*((p.cap-500-p.bonus)/50) else 0 end else 35 end;
+      +case when wk>=2974 then 60::bigint*((p.cap-500-p.bonus)/50)*((p.cap-500-p.bonus)/50) else 0 end else 35 end;
     exit when p.coins<cost or (idx=2 and p.auto=1);
     p.coins:=p.coins-cost;cnt:=cnt+1;
     if idx=0 then p.hit:=p.hit+1;
@@ -233,12 +233,12 @@ for k in 0..1 loop
 if k=1 then perform set_config('test.mine_clock','2027-01-04 00:00:00+03',true);end if;
 a:=pg_temp.mine_game(1,0,'read',0,0,'test',null,null);
 if (a#>>'{state,week}')::int<>2974+k then raise exception 'clock';end if;
-if k=1 and (a#>>'{state,summary,earned}'<>'75277' or a#>>'{state,max}'<>'520') then raise exception 'reset %',a;end if;
+if k=1 and (a#>>'{state,summary,earned}'<>'75260' or a#>>'{state,max}'<>'520') then raise exception 'reset %',a;end if;
 update pg_temp.players set coins=20000,d=500,h=0,hit=26,credit=24 where id=1;
 a:=pg_temp.mine_game(1,(a->>'rev')::bigint,'buy',7,1,null,null,null);
-if (a#>>'{state,c}')::int<>20000-2380-k*5460 or a#>>'{state,max}'<>'870' then raise exception 'battery %',a;end if;
+if (a#>>'{state,c}')::int<>20000-7840 or a#>>'{state,max}'<>'870' then raise exception 'battery %',a;end if;
 a:=pg_temp.mine_game(1,(a->>'rev')::bigint,'dig',3,0,null,null,null);
-if (a#>>'{state,earned}')::int<>20000+55250+27-17*k then raise exception 'earned %',a;end if;
+if (a#>>'{state,earned}')::int<>20000+55250+10 then raise exception 'earned %',a;end if;
 end loop;
 end $$;
 select 'passed' as checks;

@@ -10,5 +10,5 @@ function run(path){
   return boot({location:{pathname:'/oddly-mine/'+path},Telegram:{WebApp:{initData:'mock'}}},{getItem:()=>null})
 }
 assert.deepEqual(run('balance.html'),['oddly.mine.balance.jan',false,200,10,500,1,0,0])
-assert.deepEqual(run('index.html'),['oddly.mine.01',true,140,27,500,1,0,0])
+assert.deepEqual(run('index.html'),['oddly.mine.01',true,200,10,500,1,0,0])
 assert.equal(run('test.html')[0],'oddly.mine.lab.04')
