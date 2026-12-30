@@ -195,3 +195,12 @@ dialog,dialog *,#settings input,main *{font-family:Onest,system-ui,sans-serif}
   nav button:active,#panel button:active:not(:disabled){translate:0 2px;filter:brightness(.91)}
   nav button:active svg{transform:translateY(1px)}
 }
+
+.gearTabs{display:flex;gap:3px;margin-top:12px}
+.gearTabs button{background:#30445e;color:#f6f0dc;flex:1;padding:6px 1px;min-width:0;font-size:clamp(11px,3.3vw,15px);letter-spacing:-.03em}
+.gearTabs button[aria-pressed=true]{background:#90cfbd;color:#101a2b}
+#panel .gearCard{margin:8px 0;gap:8px;padding:12px 8px;line-height:1.25}
+.gearCard div{min-width:0;overflow-wrap:anywhere}
+.gearCard svg{display:block;width:24px;height:24px;margin:0}
+.gearCard button{padding:6px;max-width:34%;font-size:14px}
+@media(max-width:365px){#panel .gearCard{gap:5px;font-size:14px}.gearCard svg{width:16px;height:16px}.gearTabs button{font-size:10px}}
