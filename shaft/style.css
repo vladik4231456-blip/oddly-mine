@@ -158,3 +158,33 @@ small{color:#b5c8dc}
 @media(max-height:490px){aside{background:#101a2bee}}
 
 dialog,dialog *,#settings input,main *{font-family:Onest,system-ui,sans-serif}
+
+/* Riveted steel instrument housing */
+#panel{
+ padding:0 12px 14px;background:#162439;border:3px solid #506480;
+ box-shadow:0 0 0 2px #101a2b,0 6px #090e18,inset 0 0 0 2px #243750;
+ overflow-y:auto;isolation:isolate
+}
+#heading{
+ position:sticky;top:0;z-index:3;margin:0 -12px 14px;
+ padding:15px 58px 13px 30px;background:#30445e;
+ box-shadow:inset 0 2px #698097,inset 0 -3px #101a2b;
+ min-height:58px;font-size:21px;line-height:28px;letter-spacing:-.02em
+}
+#heading:before{
+ content:"";position:absolute;left:11px;top:12px;width:5px;height:5px;
+ background:#94afc2;box-shadow:0 2px #101a2b,0 26px #94afc2,0 28px #101a2b
+}
+#panel #close{position:sticky;top:6px;z-index:4;margin:6px -5px 0 0;width:44px;height:44px;padding:0}
+#panel button{border:2px solid #101a2b;border-radius:0;box-shadow:inset 0 2px #ffffff42,inset 0 -3px #101a2b55}
+#panel button:active{box-shadow:inset 0 3px #101a2b66}
+#panel .card,.album article{
+ background:#20334b;border:2px solid #344966;border-radius:0;
+ box-shadow:inset 0 2px #435b72,0 2px #101a2b
+}
+#panel .available,.album article:not(.locked){border-color:#62978c}
+.album article.locked{background:#101a2b;border-color:#263650;box-shadow:none}
+.album article.locked svg rect{fill:#506480}
+.album article svg{display:block;width:48px;height:48px;margin:4px auto}
+#panel small,.album article small{color:#c2d3df;font-size:14px;line-height:1.35}
+@media(min-height:681px){#health,nav button{font-size:14px}#rock{font-size:15px}}
