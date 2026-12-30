@@ -855,11 +855,21 @@ function countdown(ms){
   const rounded=Math.ceil(ms/1000)*1000
   return Math.floor(rounded/86400000)+' д '+clock(rounded)
 }
+// Do not accept actions against an expired server slot while awaiting refill.
+function checkRefill(){
+  if(!online||!network.ready||document.hidden||slot(Date.now()+network.offset)<=s.slot)return
+  stop()
+  network.ready=false
+  network.message='Обновляем смену…'
+  if(!busy)flush()
+}
 function timers(){
-  const t=Date.now()+network.offset
-  $('timer').textContent=testing&&s.infinite?'Без расхода':s.e===s.max?'Полная':'До полной '+clock(refill(t))
+  const now=Date.now()+network.offset
+  const t=online?Math.min(now,(s.slot+1)*period-moscow-1):now
+  const left=online&&slot(now)>s.slot?"Обновление…":clock(refill(t))
+  $('timer').textContent=testing&&s.infinite?'Без расхода':s.e===s.max?'Полная':'До полной '+left
   $('season').textContent='Сезон '+seasonNo(s.week)+'  ·  '+countdown(remaining(t))+'  ›'
-  if($('count'))$('count').textContent=view===4?clock(refill(t)):countdown(remaining(t))
+  if($('count'))$('count').textContent=view===4?left:countdown(remaining(t))
 }
 const notices=[]
 const fmt=n=>n.toLocaleString('ru-RU')
@@ -1004,6 +1014,7 @@ const pit=$('pit')
 let hold
 function stop(){clearInterval(hold)}
 function refresh(){
+  checkRefill()
   const changed=sync()
   if(s.pending){
     stop()
@@ -1022,7 +1033,7 @@ function refresh(){
   return false
 }
 function dig(){
-  if(!network.ready||refresh()||panel.open){stop();return}
+  if(refresh()||!network.ready||panel.open){stop();return}
   const hit=mine()
   if(hit){enqueue('dig');effect(hit);ui(hit.items)}
   if(!s.e){stop();show(4)}
