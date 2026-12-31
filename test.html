@@ -1,7 +1,7 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ТЕСТ • Oddly</title>
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@500;600;700;800;900&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./shaft/style.css?lantern">
+<link rel="stylesheet" href="./shaft/style.css?shift-hints">
 <style>
 #descent:not([hidden]){position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;background:#111020;color:#ffc04a;text-align:center;z-index:100;font:bold 16px monospace}
 #descent svg{width:128px;shape-rendering:crispEdges}
@@ -9,7 +9,76 @@
 </style><div id="descent"><svg viewBox="0 0 64 48" aria-hidden="true"><path fill="#614568" d="M2 42h60v6H2z"/><path fill="#ff9963" d="M14 13h16v12H14zM27 26h8v5h-8z"/><path fill="#ffbb34" d="M14 7h15v3h3v5H10v-4h4z"/><path fill="#fffada" d="M25 8h5v5h-5z"/><path fill="#221b38" d="M25 17h2v4h-2z"/><path fill="#43ccb9" d="M15 25h13v13H15z"/><path fill="#986147" d="M13 38h7v4h-7zM24 38h7v4h-7z"/><g id="swing"><path stroke="#b87741" stroke-width="3" d="M30 31l14-17"/><path fill="#9ad7fa" d="M36 9h6v3h5v4h3v7h-3v-4h-4v-4h-7z"/></g></svg><span id="loadingText">Спускаемся в шахту…</span></div>
 <main><header><strong>ДНА НЕТ</strong><button id="lab" data-view="7">ТЕСТ</button><b id="money"></b><button id="player" data-view="6" aria-label="Профиль">Я</button></header>
 <button id="season" data-view="3"></button>
-<section id="pit"><canvas width="180" height="230"></canvas><aside><small id="rock"></small><h1 id="depth"></h1><span id="health"></span><br><progress id="hp"></progress></aside><div id="msg"></div></section>
+<section id="pit"><canvas width="180" height="230"></canvas><aside><small id="rock"></small><h1 id="depth"></h1><span id="health"></span><br><progress id="hp"></progress></aside><div id="msg"></div></section><button id="openDemo">★ Тест магазина</button>
 <footer><div class="row"><b id="power"></b><small id="timer"></small></div><progress id="energy"></progress><nav><button data-view="0">Прокачка</button><button data-view="1">Находки</button><button data-view="2">Рекорды</button></nav></footer></main>
 <dialog aria-labelledby="heading" id="panel"><button id="close" aria-label="Закрыть">✕</button><div id="body"></div></dialog>
-<script type="module" src="./shaft/mine.js?lantern"></script></html>
+<script type="module" src="./shaft/mine.js?shift-hints"></script><style>
+#demoStars{font:600 16px Onest,system-ui;background:#162439;color:#f6f0dc;border:3px solid #506480}
+#demoStars button,#openDemo{font:700 15px Onest,system-ui;min-height:42px}
+#openDemo{background:#243750;color:#ffcb69;border:0}
+#demoStars h2{margin:0 0 8px;color:#ffcb69}
+#demoStars button{width:100%;margin-top:8px;background:#ffcb69;color:#101a2b;padding:9px}
+#demoStars .secondary{background:#30445e;color:#f6f0dc}
+#demoStars output{display:block;color:#90cfbd;margin:12px 0}
+#demoStars .funds{display:flex;justify-content:space-between;padding:12px 8px;background:#101a2b;margin-top:12px}
+#demoStars button:disabled{opacity:.55}
+</style>
+<dialog id="demoStars" aria-labelledby="demoTitle">
+<h2 id="demoTitle">Тест магазина</h2>
+<small>Симуляция без оплаты. Звёзды и энергия действуют только в этом окне до перезагрузки страницы.</small>
+<div class="funds"></div><output role="status"></output><div class="deals"></div>
+<button class="secondary" data-op="close">В шахту</button>
+</dialog>
+<script type="module">
+const packs=[[100,1],[500,5],[1000,9]]
+let stars=25,energy=0,pending=null,orders=[],serial=0
+function transact(cmd,id){
+ if(cmd==='reset'){stars=25;energy=0;pending=null;orders=[];return 'Тестовый баланс восстановлен'}
+ if(cmd==='choose'&&pending===null&&packs[id]){
+   if(stars<packs[id][1])return 'Не хватает тестовых звёзд'
+   pending=packs[id]
+   return 'Счёт открыт. Списаний пока нет.'
+ }
+ if(cmd==='cancel'&&pending){pending=null;return 'Счёт отменён. Баланс не изменился.'}
+ if(cmd==='pay'&&pending){
+   const [amount,price]=pending
+   pending=null
+   if(stars<price)return 'Не хватает тестовых звёзд'
+   stars-=price;energy+=amount
+   orders.unshift({id:++serial,amount,price,refunded:false})
+   return 'Начислено '+amount+' энергии'
+ }
+ if(cmd==='refund'&&!pending){
+   const o=orders.find(item=>item.id===id)
+   if(!o||o.refunded)return 'Повторный возврат невозможен'
+   stars+=o.price;energy-=o.amount;o.refunded=true
+   return 'Возвращено '+o.price+' ★ · снято '+o.amount+' энергии'
+ }
+ return ''
+}
+const box=document.getElementById('demoStars')
+function btn(cmd,title,id=0,disabled=false){
+ return '<button data-op="'+cmd+'" data-id="'+id+'" '+(disabled?'disabled':'')+'>'+title+'</button>'
+}
+function paint(message){
+ box.querySelector('.funds').innerHTML='<b>'+stars+' ★</b><b>'+energy+' ϟ</b>'
+ box.querySelector('output').textContent=message
+ box.querySelector('.deals').innerHTML=pending?
+ '<p>Тестовая покупка · '+pending[0]+' энергии</p>'+btn('pay','Подтвердить за '+pending[1]+' ★')+btn('cancel','Отменить счёт'):
+ packs.map(([amount,price],i)=>btn('choose','+'+amount+' энергии · '+price+' ★',i,stars<price)).join('')+
+ (orders.length?'<h3>Тестовые покупки</h3>':'')+orders.map(o=>o.refunded?'<p>№'+o.id+' · Возвращено '+o.price+' ★</p>':btn('refund','№'+o.id+' · Вернуть '+o.price+' ★ за '+o.amount+' ϟ',o.id)).join('')+
+ '<button class="secondary" data-op="reset">Начать заново</button>'
+ box.scrollTop=0
+}
+function openShop(){paint('Выбери пакет энергии');box.showModal()}
+document.getElementById('openDemo').onclick=e=>{e.stopPropagation();openShop()}
+box.onclick=e=>{
+ e.stopPropagation()
+ const b=e.target.closest('button')
+ if(!b||b.disabled)return
+ if(b.dataset.op==='close'){box.close();return}
+ paint(transact(b.dataset.op,Number(b.dataset.id)))
+}
+box.onclose=()=>{pending=null}
+if(location.hash==='#stars')openShop()
+</script></html>
