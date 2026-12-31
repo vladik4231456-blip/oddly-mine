@@ -490,7 +490,7 @@ function applyLab(form){
 function labAction(action){
   if(!testing)return
   if(action==='season')sync(Date.now(),true)
-  if(action==='reset'&&window.confirm('Сбросить только тестовую шахту?'))resetLab()
+  if(action==='reset'&&window.confirm('Сбросить только тестовую шахту?')){resetLab();findNotices.clear()}
 }
 
 ;
@@ -955,13 +955,53 @@ function timers(){
   $('season').textContent='Сезон '+seasonNo(s.week)+'  ·  '+countdown(remaining(t))+'  ›'
   if($('count'))$('count').textContent=view===4?left:countdown(remaining(t))
 }
-const notices=[]
+// Find celebrations are independent of network and digging status.
+function makeFindNotices(duration=4500){
+  const pending=[],unseen=new Set()
+  let active=null,left=0,last=null,wasVisible=false
+  return {
+    add(items,bonus){
+      for(const item of items){
+        if(unseen.has(item[0]))continue
+        unseen.add(item[0])
+        pending.push({item,reward:item[3]?0:bonus})
+      }
+    },
+    tick(visible,now){
+      if(active&&visible&&wasVisible&&last!==null)left-=Math.max(0,now-last)
+      last=now
+      wasVisible=visible
+      if(active&&left<=0)active=null
+      if(visible&&!active&&pending.length){active=pending.shift();left=duration}
+      return visible?active:null
+    },
+    get count(){return unseen.size},
+    clear(){pending.length=0;unseen.clear();active=null;left=0;last=null;wasVisible=false}
+  }
+}
+const findNotices=makeFindNotices()
+let renderedFind
+function renderFindNotice(items=[]){
+  findNotices.add(items,10+5*s.gear[6])
+  const active=findNotices.tick(!document.hidden&&!panel.open,Date.now())
+  const box=$('findNotice')
+  if(box){
+    if(active!==renderedFind){
+      renderedFind=active
+      if(active){
+        const [depth,title,description]=active.item
+        box.innerHTML=relic(depth)+'<div><small>Новая находка · '+depth+' м</small><b>'+title+'</b><span>'+description+'</span>'+(active.reward?'<strong>+'+active.reward+' ◉</strong>':'')+'</div>'
+      }else box.innerHTML=''
+      box.hidden=!active
+    }
+  }
+  const unseen=findNotices.count
+  tabs[1].dataset.unseen=unseen?String(unseen):''
+  tabs[1].setAttribute('aria-label',unseen?'Находки · новых: '+unseen:'Находки')
+}
 const fmt=n=>n.toLocaleString('ru-RU')
 function ui(items=[]){
-  notices.push(...items)
-  if(Date.now()>=until&&notices.length){
-    const item=notices.shift()
-    note='✦ '+item[1]+(item[3]?'! · ':'! +'+(10+5*s.gear[6])+' ◉ · ')+item[2];until=Date.now()+3000}
+  renderFindNotice(items)
   $('money').textContent='◉ '+fmt(s.c)
   $('depth').textContent=fmt(s.d)+' м'
   $('rock').textContent=rockName(layer()).toUpperCase()
@@ -972,7 +1012,7 @@ function ui(items=[]){
   $('energy').max=s.max
   $('energy').value=s.e
   tabs[0].classList.toggle('ready',prices(s).some((p,i)=>s.c>=p&&(i!==2||!s.auto)&&(i!==3||s.auto)))
-  $('msg').classList.toggle('found',Date.now()<until)
+  $('msg').classList.toggle('found',!network.message&&Date.now()<until)
   const next=finds.find(a=>a[0]>s.d&&(a[3]?a[0]>s.best:!s.found.includes(a[0])))
   $('msg').textContent=network.message?network.message:Date.now()<until?note:!s.e?'Нет энергии · Нажми для подробностей':!s.d?'Нажми на шахту, чтобы копать':(s.auto?'Удерживай для серии':'Урон '+s.hit)+(next?' · До находки '+(next[0]-s.d)+' м':' · Глубже!')
   timers()
@@ -1083,6 +1123,7 @@ function playerIcon(b=$('player')){
 function show(n){
   if(n===7&&!testing)return
   view=n
+  if(n===1){findNotices.clear();renderFindNotice()}
   const titles=['Прокачка','Находки','Рекорды','Сезон '+seasonNo(s.week),'Нет энергии','Итоги недели','Профиль','Тестовая шахта','Рейтинг','Друзья']
   $('body').innerHTML='<h2 id="heading">'+titles[n]+'</h2>'+[shop,album,records,rules,empty,results,profilePanel,controls,()=>'<div id="standings"></div>',()=>'<div id="friends"></div>'][n]()
   if(n===9)friends()
@@ -1090,6 +1131,7 @@ function show(n){
   if(n===6){$('nickname').textContent=profile.name;playerIcon($('portrait'))}
   panel.classList.remove('closing')
   if(!panel.open)panel.showModal()
+  renderFindNotice()
   panel.scrollTop=0
   timers()
 }
@@ -1099,6 +1141,7 @@ function hide(){
     if(panel.classList.contains('closing')){
       panel.close()
       view=-1
+      renderFindNotice()
     }
   },140)
 }

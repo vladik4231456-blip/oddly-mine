@@ -1,7 +1,7 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ТЕСТ • Oddly</title>
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@500;600;700;800;900&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./shaft/style.css?lantern">
+<link rel="stylesheet" href="./shaft/style.css?find-notice1">
 <style>
 #descent:not([hidden]){position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;background:#111020;color:#ffc04a;text-align:center;z-index:100;font:bold 16px monospace}
 #descent svg{width:128px;shape-rendering:crispEdges}
@@ -9,7 +9,7 @@
 </style><div id="descent"><svg viewBox="0 0 64 48" aria-hidden="true"><path fill="#614568" d="M2 42h60v6H2z"/><path fill="#ff9963" d="M14 13h16v12H14zM27 26h8v5h-8z"/><path fill="#ffbb34" d="M14 7h15v3h3v5H10v-4h4z"/><path fill="#fffada" d="M25 8h5v5h-5z"/><path fill="#221b38" d="M25 17h2v4h-2z"/><path fill="#43ccb9" d="M15 25h13v13H15z"/><path fill="#986147" d="M13 38h7v4h-7zM24 38h7v4h-7z"/><g id="swing"><path stroke="#b87741" stroke-width="3" d="M30 31l14-17"/><path fill="#9ad7fa" d="M36 9h6v3h5v4h3v7h-3v-4h-4v-4h-7z"/></g></svg><span id="loadingText">Спускаемся в шахту…</span></div>
 <main><header><strong>ДНА НЕТ</strong><button id="lab" data-view="7">ТЕСТ</button><b id="money"></b><button id="player" data-view="6" aria-label="Профиль">Я</button></header>
 <button id="season" data-view="3"></button>
-<section id="pit"><canvas width="180" height="230"></canvas><aside><small id="rock"></small><h1 id="depth"></h1><span id="health"></span><br><progress id="hp"></progress></aside><div id="msg"></div></section>
+<section id="pit"><canvas width="180" height="230"></canvas><aside><small id="rock"></small><h1 id="depth"></h1><span id="health"></span><br><progress id="hp"></progress></aside><div id="msg"></div><div id="findNotice" role="status" aria-live="polite" aria-atomic="true" hidden></div></section>
 <footer><div class="row"><b id="power"></b><small id="timer"></small></div><progress id="energy"></progress><nav><button data-view="0">Прокачка</button><button data-view="1">Находки</button><button data-view="2">Рекорды</button></nav></footer></main>
 <dialog aria-labelledby="heading" id="panel"><button id="close" aria-label="Закрыть">✕</button><div id="body"></div></dialog>
-<script type="module" src="./shaft/mine.js?lantern"></script></html>
+<script type="module" src="./shaft/mine.js?find-notice1"></script></html>
