@@ -57,7 +57,7 @@ const colors=['#795447','#40516a','#695465','#344962','#503d62','#285b58','#9162
 const ranges=[25,65,125,240,450,700,1100,1500]
 const sets=['Бытовуха','Обеденный перерыв','Конечная','Старое железо','Подъезд № 0','Вечная мерзлота','На связи','Где дно?']
 const jobs=[[100,'Ударов',10],[10,'Метров',15],[60,'Монет из породы и находок',20]]
-const incidents=['Чужой бутерброд · до +15 ϟ','Зарплата · +20 ◉','Ошибка бухгалтерии · доход ×2 на 20 ударов','Аврал · двойная сила на 15 ударов','Перекур · 10 бесплатных ударов']
+const incidents=['Чужой бутерброд · до +15 ϟ','Зарплата · +20 ◉']
 const fresh=()=>({stats:[-1,0,0,0,0,0,0,0,0,0],gear:Array(7).fill(0),roll:42,d:0,e:500,max:500,hit:1,auto:0,c:0,h:0,earned:0})
 // Playtest economy starts in the first public season.
 const revisedEconomy=p=>preview||p.week>=2974
@@ -66,7 +66,8 @@ const prices=p=>{
   const m=(p.max-500-(p.bonus||0))/50
   return [10*p.hit*p.hit,40+100*m+(revisedEconomy(p)?60*m*m:0),35,...p.gear.map((v,i)=>v>=10?Infinity:[25,60,35,30,25,55,15][i]*(1+v)**2)]
 }
-const repeatMs=()=>155-5*s.gear[0]
+const gloveStep=5
+const repeatMs=()=>155-gloveStep*s.gear[0]
 function chance(percent){
   s.roll=s.roll*48271%2147483647
   return s.roll%100<percent
@@ -657,6 +658,18 @@ const ctx=document.querySelector('canvas').getContext('2d')
 let last=0,impact=-500,broken=-500,scrollYMine=0,particles=[],labels=[]
 let current=rockIndex(layer()),previous=current,transition=-500
 let veinUntil=0,criticalUntil=0
+let sparkStart=-Infinity
+function sparks(t){
+  const u=(t-sparkStart)/260
+  if(calm||u<0||u>=1)return
+  for(let i=0;i<7;i++){
+    const dx=(i-3)*9,dy=-(i%2?40:27)
+    for(let j=2;j>=0;j--){
+      const v=Math.max(0,u-j*.055)
+      r(114+dx*v,178+dy*v+13*v*v,1,2,j?gold:cream)
+    }
+  }
+}
 function effect(hit){
   impact=performance.now()
   if(hit.meters){
@@ -664,7 +677,7 @@ function effect(hit){
     scrollYMine=(scrollYMine+12*hit.meters)%1575600
   }
   if(hit.vein)veinUntil=impact+540
-  if(hit.crit)criticalUntil=impact+150
+  if(hit.crit){criticalUntil=impact+150;sparkStart=impact}
   const count=hit.crit||hit.vein?21:hit.meters?14:5
   for(let i=0;i<count;i++){
     const chip=i%3!==0
@@ -753,8 +766,21 @@ function strataDetail(strip,seed){
 }
 const areas=['Верхняя шахта','Старые выработки','Грибные пещеры','Хрустальные гроты','Магматический разлом']
 const zone=()=>[100,250,500,1000].filter(d=>s.d>=d).length
+let biome,fromBiome,changedAt
 function scenery(t,shift,top){
- const b=zone()
+ const next=zone()
+ if(biome===undefined)biome=fromBiome=next
+ if(next!==biome){fromBiome=biome;biome=next;changedAt=t}
+ if(calm||fromBiome===biome||t-changedAt>=650)return paintBiome(shift,top,biome)
+ const u=Math.max(0,(t-changedAt)/650),alpha=u*u*(3-2*u)
+ ctx.save()
+ ctx.globalAlpha=1-alpha
+ paintBiome(shift,top,fromBiome)
+ ctx.globalAlpha=alpha
+ paintBiome(shift,top,biome)
+ ctx.restore()
+}
+function paintBiome(shift,top,b){
  if(!b)return
  r(-200,top,600,180-top,['','#99473319','#21796520','#4759ba25','#bb321832'][b])
  for(let j=178-shift%53;j>top-20;j-=53){
@@ -872,8 +898,9 @@ function shaft(C,t,shift,W,H){
   if(!calm)ctx.globalAlpha=.88+.08*Math.sin(t/263)+.04*Math.sin(t/67)
   for(let i=0;i<42;i++){
     const w=5+i
-    r(94-w,lamp+4+i*2,w*2,2,['#ffca552e','#ffca5520','#ffca5516','#ffca550c'][Math.floor(i/11)])
+    r(94-w,lamp+4+i*2,w*2,2,['#ffca553c','#ffca552e','#ffca5520','#ffca5512'][Math.floor(i/11)])
   }
+  r(76,lamp-2,36,16,'#ffc34e0d');r(83,lamp+2,22,9,'#ffde7220')
   r(81,lamp,26,10,'#ffc34e12');r(86,lamp,16,12,'#ffc34e20')
   ctx.restore()
   r(89,lamp-4,10,3,slate);r(87,lamp-2,14,4,'#637991');r(85,lamp+1,18,3,ink)
@@ -984,6 +1011,7 @@ for(const p of particles){
   if(p[5]>1)r(p[0],p[1],2,1,'#ffffff70')
 }
 particles.length=alive
+sparks(t)
 labels.forEach(item=>label(t,item))
 ctx.restore()
 requestAnimationFrame(draw)}
@@ -1044,19 +1072,38 @@ function banner(){
  el.hidden=false
  setTimeout(()=>{el.hidden=true;banner()},2000)
 }
-const notices=[]
+// Timed effects follow the actual hit counters, independent of the reward queue.
+const boosts=[
+ ['Аврал · сила ×2','M9 0H14V2H12V5H10V7H14V9H12V11H10V13H8V16H5V12H7V9H2V7H4V5H6V3H9Z'],
+ ['Доход ×2','M5 1H11V3H14V5H15V11H13V14H11V15H5V14H3V12H1V5H3V3H5ZM7 4V12H9V4Z'],
+ ['Перекур · без затрат','M1 4H15V10H13V12H10V14H3V12H1ZM11 6V10H13V6ZM1 15H13V16H1Z']
+]
+function updateTrail(z){
+ const el=$('trail'),i=boosts.findIndex((_,k)=>z[k+5]>0)
+ const n=z[i+5]
+ if(i<0){
+   el.classList.remove('boost')
+   const gap=s.rival&&s.rival[1]-s.d
+   el.textContent=gap>0?'До '+Array.from(String(s.rival[0])).slice(0,13).join('')+' осталось '+fmt(gap)+' м':areas[zone()]
+   return
+ }
+ const [name,path]=boosts[i]
+ if(!el.classList.contains('boost')||el.dataset.kind!==String(i)){
+   el.dataset.kind=String(i)
+   el.classList.add('boost')
+   el.innerHTML='<svg aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="currentColor" fill-rule="evenodd" d="'+path+'"/></svg><span>'+name+'</span><b></b>'
+ }
+ el.lastElementChild.textContent=n+' '+(n===1?'удар':n<5?'удара':'ударов')
+}
 const fmt=n=>n.toLocaleString('ru-RU')
 function ui(items=[]){
-  for(const item of items)announce(item[1],item[0]+' м · '+item[2],item[0])
+  for(const item of items)announce(item[1],item[0]+' м · '+(item[3]?'':'+'+(10+5*s.gear[6])+' ◉ · ')+item[2],item[0])
   banner()
   tabs[1].classList.toggle('unread',collected(s)>seenItems)
   const z=s.stats
   $('tasks').textContent='Задания '+jobs.filter(([g],i)=>z[i+1]>=g).length+'/3'
-  $('trail').textContent=z[5]?'Усиление · '+z[5]:z[6]?'Доход ×2 · '+z[6]:z[7]?'Бесплатно · '+z[7]:s.rival?String(s.rival[0]).slice(0,13)+' · +'+Math.max(0,s.rival[1]-s.d)+' м':areas[zone()]
-  notices.push(...items)
-  if(Date.now()>=until&&notices.length){
-    const item=notices.shift()
-    note='✦ '+item[1]+(item[3]?'! · ':'! +'+(10+5*s.gear[6])+' ◉ · ')+item[2];until=Date.now()+3000}
+  updateTrail(z)
+  $('pit').classList.toggle('hasNetworkMessage',!!network.message)
   $('money').textContent='◉ '+fmt(s.c)
   $('depth').textContent=fmt(s.d)+' м'
   $('rock').textContent=rockName(layer()).toUpperCase()
@@ -1100,7 +1147,7 @@ function shop(){
    const lv=i>=3?s.gear[i-3]:[s.hit,(s.max-500-(s.bonus||0))/50,s.auto][i]
    const delta=(v,k,u='')=>fmt(v)+(owned?'':' → '+fmt(v+k*count))+u
    const desc=['Урон '+delta(s.hit,1),'Лимит '+delta(s.max,50)+' · сразу +'+50*count+' ϟ','Зажми для серии ударов',
-    'Между ударами '+delta(repeatMs(),-6,' мс')+(s.auto?'':' · нужно удержание'),
+    'Между ударами '+delta(repeatMs(),-gloveStep,' мс')+(s.auto?'':' · нужно удержание'),
     'За метр +'+delta(lv,1,' ◉'),'Жила ×3 · шанс '+delta(2+2*lv,2,'%'),
     'Шанс крита '+delta(3+2*lv,2,'%'),'Урон крита '+delta(200+20*lv,20,'%')+' · округляется вниз',
     'Бесплатный удар · шанс '+delta(2*lv,2,'%'),'За премиальную находку '+delta(10+5*lv,5,' ◉')][i]
@@ -1149,7 +1196,7 @@ function album(){
     const ok=extra?s.best>=d:s.found.includes(d)
     const k=Math.floor(i/5)
     const group=i%5?'':'<div class="setName">'+sets[k]+' · '+(s.stats[8]>k?'✓ ':'')+'30 ◉</div>'
-    return group+'<article class="'+(ok?'':'locked')+'">'+d+' м'+relic(d)+(ok?'<small>'+['Обычная','Обычная','Редкая','Редкая','Уникальная'][i%5]+'</small>':'')+(ok?'<b>'+title+'</b><small>'+j+'</small>':'???')+'</article>'
+    return group+'<article class="'+(i%5===4?'unique ':'')+(ok?'':'locked')+'">'+d+' м'+relic(d)+(ok?'<small>'+['Обычная','Обычная','Редкая','Редкая','Уникальная'][i%5]+'</small>':'')+(ok?'<b>'+title+'</b><small>'+j+'</small>':'???')+'</article>'
   }).join('')+'</div>'
 }
 function records(){
@@ -1248,14 +1295,15 @@ function refresh(){
 function dig(){
   if(refresh()||!network.ready||panel.open){stop();return}
   const oldZone=zone()
+  const freeShift=s.stats[7]>0
   const hit=mine()
   if(hit){enqueue('dig');effect(hit)
-    if((hit.vein||hit.free)&&Date.now()>=until&&!hit.items.length){
+    if((hit.vein||(hit.free&&!freeShift))&&Date.now()>=until&&!hit.items.length){
       note=hit.vein?'Золотая жила · добыча ×3':'Выносливость · энергия сохранена'
       until=Date.now()+850
     }
     if(zone()!==oldZone)announce(areas[zone()],'Новый горизонт',350)
-    if(hit.event!=null)announce(incidents[hit.event],'Событие',[32,825,175,650,42][hit.event])
+    if(hit.event===0||hit.event===1)announce(incidents[hit.event],'Событие',[32,825][hit.event])
     if(hit.pay)announce('Задание выполнено','+'+hit.pay+' ◉',85)
     if(hit.completed)announce(sets[hit.completed-1],'Коллекция · +30 ◉',5)
     ui(hit.items)}
