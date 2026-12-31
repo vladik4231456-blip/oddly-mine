@@ -242,3 +242,8 @@ nav button.unread:after{content:'';position:absolute;right:15%;top:5px;width:8px
  main{grid-template-rows:auto auto auto minmax(0,1fr)}
  #strikeNotice:not([hidden]){padding:3px 5px}
 }
+
+.shiftPay{white-space:nowrap;display:inline-block;font-variant-numeric:tabular-nums}
+#panel .goalHint{display:block;margin-top:4px;font-weight:500}
+#strikeNotice small{font-size:clamp(14px,3.8vw,16px);line-height:1.25}
+@media(max-height:490px){#strikeNotice small{font-size:13px}}
