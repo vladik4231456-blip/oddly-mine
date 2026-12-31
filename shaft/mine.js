@@ -1185,10 +1185,18 @@ function relic(d){
 const badge=l=>'<span style="color:'+['','#d99a58','#ce744a','#b5c8dc','#ffc34e','#90cfbd'][l]+'">◆ '+l+'</span> '
 function shiftPanel(){
  const z=s.stats
- const goals=[['Первый рабочий день',s.best>=10],['А выйти можно?',s.best>=100],['До ядра рукой подать',s.best>=1000],['Трудоголик',z[9]>=10000],['Археолог',collected(s)>=20],['Бригадир',s.bonus>=100],['Мама, я чемпион',s.history?.some(h=>h.place===1&&h.depth>0)]]
+ const goals=[
+   ['Первый рабочий день','Достигни глубины 10 м',s.best>=10],
+   ['А выйти можно?','Достигни глубины 100 м',s.best>=100],
+   ['До ядра рукой подать','Достигни глубины 1 000 м',s.best>=1000],
+   ['Трудоголик','Сделай 10 000 ударов за всё время',z[9]>=10000],
+   ['Археолог','Собери 20 разных находок',collected(s)>=20],
+   ['Бригадир','Получи +100 к лимиту энергии за приглашения',s.bonus>=100],
+   ['Мама, я чемпион','Закончи сезон первым в группе с глубиной от 1 м',s.history?.some(h=>h.place===1&&h.depth>0)]
+ ]
  return '<i>Вход за сегодня · +10 ◉</i><p>Обновление в 00:00 МСК. Монеты за задания начисляются автоматически.</p>'+
- jobs.map(([goal,name,pay],i)=>card(name+' · '+Math.min(goal,z[i+1])+'/'+goal,(z[i+1]>=goal?'✓ ':'')+'+'+pay+' ◉')).join('')+
- '<h3>Достижения</h3>'+goals.map(([name,ok])=>card(name,ok?'✓':'—')).join('')+
+ jobs.map(([goal,name,pay],i)=>card('<span>'+name+' · '+Math.min(goal,z[i+1])+'/'+goal+'</span>','<span class="shiftPay">'+(z[i+1]>=goal?'✓ ':'')+'+'+pay+' ◉</span>')).join('')+
+ '<h3>Достижения</h3>'+goals.map(([name,hint,ok])=>card('<span>'+name+'<small class="goalHint">'+hint+'</small></span>',ok?'✓':'—')).join('')+
  '<p>Финишей в десятке с момента обновления · '+(s.cups||0)+'</p>'+action(2,'История сезонов')
 }
 function album(){
