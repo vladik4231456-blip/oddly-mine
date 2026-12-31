@@ -16,4 +16,59 @@ if(/(?:^|[?#&])tgWebApp(?:Data|Version|Platform)=/.test(location.hash+location.s
 <section id="pit"><canvas width="180" height="230"></canvas><aside><small id="rock"></small><h1 id="depth"></h1><span id="health"></span><br><progress id="hp"></progress></aside><div id="msg"></div></section>
 <footer><div class="row"><b id="power"></b><small id="timer"></small></div><progress id="energy"></progress><nav><button data-view="0">Прокачка</button><button data-view="1">Находки</button><button data-view="2">Рекорды</button></nav></footer></main>
 <dialog aria-labelledby="heading" id="panel"><button id="close" aria-label="Закрыть">✕</button><div id="body"></div></dialog>
-<script type="module" src="./shaft/mine.js?shift-hints"></script></html>
+<script type="module" src="./shaft/mine.js?shift-hints"></script><script type="module">
+const app=window.Telegram?.WebApp
+if(app?.initDataUnsafe?.start_param==='starcheck'){
+ const box=document.createElement('dialog')
+ box.setAttribute('aria-label','Проверка Telegram Stars')
+ box.innerHTML='<h2>Проверка 1 ★</h2><p></p><button class="action"></button><button class="action" style="background:#30445e;color:white">Закрыть</button>'
+ document.body.append(box)
+ const [button,close]=box.querySelectorAll('button')
+ const info=box.querySelector('p')
+ let waiting=false
+ close.onclick=()=>box.close()
+ function paint(message,label,handler){
+   info.textContent=message
+   button.hidden=!label
+   button.style.display=label?'block':'none'
+   button.textContent=label||''
+   button.onclick=handler||null
+ }
+ function retry(message){
+   paint(message,'Проверить возврат',()=>request('status'))
+ }
+ async function request(cmd){
+   paint('Проверяем платежи бота…')
+   try{
+    const response=await fetch('https://fjaqjrrbdimdksaerher.supabase.co/functions/v1/mine-stars-check',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({cmd,initData:app.initData}),signal:AbortSignal.timeout(22000)})
+    const data=await response.json()
+    if(!box.open)return
+    switch(data.state){
+     case 'denied':return paint('Доступ только для тестового аккаунта. Открой ссылку заново из Telegram.')
+     case 'busy':return paint('У бота уже настроен другой обработчик. Счёт не создан.')
+     case 'unknown':return paint('Не удалось однозначно определить платёж. Не плати повторно. Напиши /paysupport в чат бота.')
+     case 'ready':
+      if(waiting)return retry('Платёж ещё не появился в истории. Не плати повторно. Проверь через несколько секунд.')
+      return paint('Настоящий платёж в Telegram. После подтверждения спишется 1 ★. Бот сразу запросит возврат. Зачисление может задержаться. Энергия не начисляется. При создании счёта подключится обработчик платежей бота.','Открыть счёт на 1 ★',()=>request('invoice'))
+     case 'invoice':
+      paint('Подтверди оплату в Telegram или закрой счёт.')
+      app.openInvoice(data.url,status=>{
+       if(status==='cancelled')return paint('Счёт закрыт без оплаты.','К проверке',()=>request('status'))
+       waiting=true
+       paint('Проверяем возврат. Повторно платить не нужно.')
+       setTimeout(()=>{if(box.open)request('status')},1800)
+      })
+      return
+     case 'pending':return paint('Платёж есть в истории. Возврат пока не подтверждён.','Запросить возврат 1 ★',()=>request('refund'))
+     case 'refunded':return paint('Telegram подтвердил возврат 1 ★. Проверь историю звёзд в настройках Telegram.')
+     default:retry('Не удалось проверить платёж. '+(data.step||'')+' Если звезда списана, не плати повторно.')
+    }
+   }catch{retry('Нет ответа. Если звезда списана, не плати повторно. Проверь статус или отправь /paysupport боту.')}
+ }
+ box.showModal()
+ if(!app.isVersionAtLeast('6.1'))paint('Обнови Telegram для оплаты.')
+ else request('status')
+}
+</script></html>
