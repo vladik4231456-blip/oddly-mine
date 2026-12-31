@@ -47,14 +47,18 @@ const finds=[[5,'Каменный пельмень','Варить ещё 65 ми
 [350,'Лифт','Едет только вниз.',true],
 [750,'Кассета','На стороне Б записана тишина.',true],
 [1500,'Табличка «Дно»','Стрелка указывает ниже.',true]
-].map((item,i)=>[...item.slice(0,3),!!item[3],i+5]).sort((a,b)=>a[0]-b[0])
+,...[[32,"Бутерброд","Срок годности высечен на сыре.",true],[42,"Кружка","Лучший работник пласта.",true],[65,"Термос","Внутри ещё понедельник.",true],[85,"Билет","Обратно пешком.",true],[115,"Конус","Ремонт до конца эпохи.",true],[125,"Светофор","Красный уже лет сто.",true],[175,"Дискета","Сохранение № 0.",true],[220,"Мышь","Которая с проводом.",true],[240,"Монитор","Нет сигнала. Есть надежда.",true],[275,"Гриб","Просит выключить свет.",true],[310,"Лампа","Питается слухами.",true],[400,"Ключ от лифта","Лифт не узнал.",true],[450,"Почтовый ящик","Письмо из подвала.",true],[550,"Рыба","Протекает потолок.",true],[600,"Лёд","Не спрашивай.",true],[650,"Лопата","План Б.",true],[700,"Будильник","Пора ещё поспать.",true],[825,"Батарейка","Один процент вечности.",true],[900,"Антенна","Ловит только землю.",true],[1100,"Телефон","Звонит снизу.",true],[1200,"Луна","С обратной стороны.",true],[1275,"Сапог","Правый. Почти пара.",true],[1350,"Корона","Уволен по собственному.",true],[1425,"Кнопка","Уже нажата.",true]]].map((item,i)=>[...item.slice(0,3),!!item[3],i+5]).sort((a,b)=>a[0]-b[0])
 const collected=s=>s.found.length+extras(s.best)
 const extras=best=>finds.filter(([d,,,extra])=>extra&&best>=d).length
 const rocks=['Земля','Сланец','Гранит','Базальт','Обсидиан','Малахит','Янтарь','Аметист','Каменная соль','Лазурит','Магнетит','Киноварь','Лёд','Магма','Космолит','Звёздная пыль','Тёмный кварц','Плазмит','Бездна','Солнечный камень','Антиматерия']
 const rockIndex=n=>n<rocks.length?n:15+(n-15)%(rocks.length-15)
 const rockName=n=>rocks[rockIndex(n)]+(n<rocks.length?'':' · '+(1+Math.floor((n-15)/(rocks.length-15))))
 const colors=['#795447','#40516a','#695465','#344962','#503d62','#285b58','#916237','#524771','#866270','#2b5173','#3d465d','#773f48','#40738a','#823e38','#383559','#345379','#594969','#753d58','#254359','#845334','#413b69']
-const fresh=()=>({gear:Array(7).fill(0),roll:42,d:0,e:500,max:500,hit:1,auto:0,c:0,h:0,earned:0})
+const ranges=[25,65,125,240,450,700,1100,1500]
+const sets=['Бытовуха','Обеденный перерыв','Конечная','Старое железо','Подъезд № 0','Вечная мерзлота','На связи','Где дно?']
+const jobs=[[100,'Ударов',10],[10,'Метров',15],[60,'Монет из породы и находок',20]]
+const incidents=['Чужой бутерброд · до +15 ϟ','Зарплата · +20 ◉','Ошибка бухгалтерии · доход ×2 на 20 ударов','Аврал · двойная сила на 15 ударов','Перекур · 10 бесплатных ударов']
+const fresh=()=>({stats:[-1,0,0,0,0,0,0,0,0,0],gear:Array(7).fill(0),roll:42,d:0,e:500,max:500,hit:1,auto:0,c:0,h:0,earned:0})
 // Playtest economy starts in the first public season.
 const revisedEconomy=p=>preview||p.week>=2974
 const blockCoins=(p,l)=>2+(revisedEconomy(p)?Math.min(5,l)+Math.floor(Math.max(0,l-5)/6):l)
@@ -62,7 +66,7 @@ const prices=p=>{
   const m=(p.max-500-(p.bonus||0))/50
   return [10*p.hit*p.hit,40+100*m+(revisedEconomy(p)?60*m*m:0),35,...p.gear.map((v,i)=>v>=10?Infinity:[25,60,35,30,25,55,15][i]*(1+v)**2)]
 }
-const repeatMs=()=>155-6*s.gear[0]
+const repeatMs=()=>155-5*s.gear[0]
 function chance(percent){
   s.roll=s.roll*48271%2147483647
   return s.roll%100<percent
@@ -143,16 +147,20 @@ const layer=()=>Math.floor(s.d/20)
 const life=()=>3+layer()*3
 function mine(){
   if(!s.e)return null
+  const z=s.stats
+  if(!z[4])z[4]=36+s.roll%25
+  z[9]++
   const result={damage:s.hit,coins:0,meters:0,items:[]}
-  result.free=chance(2*s.gear[5])
+  result.free=chance(2*s.gear[5])||z[7]>0
   if(!result.free&&!(testing&&s.infinite))s.e--
   result.crit=chance(3+2*s.gear[3])
   if(result.crit)result.damage+=s.hit+Math.floor(s.hit*s.gear[4]/5)
+  if(z[5])result.damage+=s.hit
   s.h+=result.damage
   while(s.h>=life()){
-    const goldHit=chance(2+s.gear[2])
+    const goldHit=chance(2+2*s.gear[2])
     if(goldHit)result.vein=true
-    result.coins+=(blockCoins(s,layer())+s.gear[1])*(goldHit?3:1)
+    result.coins+=(blockCoins(s,layer())+s.gear[1])*(goldHit?3:1)*(z[6]?2:1)
     result.meters++
     s.h-=life()
     s.d++
@@ -166,6 +174,27 @@ function mine(){
       result.coins+=10+5*s.gear[6]
     }
   }
+  for(let k=4;k<=7;k++)z[k]=Math.max(0,z[k]-1)
+  let prize=0
+  if(!z[4]){
+    result.event=s.roll%5
+    z[4]=105+Math.floor(s.roll/5)%51
+    switch(result.event){
+      case 0:s.e=Math.min(s.max,s.e+15);break
+      case 1:prize=20;break
+      case 2:z[6]=20;break
+      case 3:z[5]=15;break
+      case 4:z[7]=10
+    }
+  }
+  const done=ranges.filter(v=>s.best>=v).length
+  if(done>z[8]){result.completed=done;prize+=30*(done-z[8]);z[8]=done}
+  const inc=[1,result.meters,result.coins]
+  jobs.forEach(([goal,,pay],i)=>{
+    const prior=z[i+1];z[i+1]+=inc[i]
+    if(prior<goal&&z[i+1]>=goal){prize+=pay;result.pay=(result.pay||0)+pay}
+  })
+  result.coins+=prize
   s.c+=result.coins
   s.all+=result.coins
   s.earned=(s.earned||0)+result.coins
@@ -1006,7 +1035,7 @@ function shop(){
    const delta=(v,k,u='')=>fmt(v)+(owned?'':' → '+fmt(v+k*count))+u
    const desc=['Урон '+delta(s.hit,1),'Лимит '+delta(s.max,50)+' · сразу +'+50*count+' ϟ','Зажми для серии ударов',
     'Между ударами '+delta(repeatMs(),-6,' мс')+(s.auto?'':' · нужно удержание'),
-    'За метр +'+delta(lv,1,' ◉'),'Жила ×3 · шанс '+delta(2+lv,1,'%'),
+    'За метр +'+delta(lv,1,' ◉'),'Жила ×3 · шанс '+delta(2+2*lv,2,'%'),
     'Шанс крита '+delta(3+2*lv,2,'%'),'Урон крита '+delta(200+20*lv,20,'%')+' · округляется вниз',
     'Бесплатный удар · шанс '+delta(2*lv,2,'%'),'За премиальную находку '+delta(10+5*lv,5,' ◉')][i]
    const blocked=i===3&&!s.auto
@@ -1015,7 +1044,7 @@ function shop(){
  return html+'<small>Прокачка действует до конца сезона.</small>'
 }
 // One cell per pixel. Same palette for every recovered object.
-const relics={
+const relics={...{"32":".yyyyyy/ywwwwwwy/gggggggg/rrrrrrrr/yyyyyyyy","42":"wwwwww/whhhhwss/whhhhw.s/whhhhwss/whhhhw/.hhhh","65":"..ssss/.hhhhhh/.hwwssh/.hwwssh/.hrrssh/.hwwssh/.hwwssh/.ssssss","85":"yyyyyyyy/wywywywy/.yyyyyy/yyyyyyyy","115":"...rr/...rr/..wwww/..rrrr/.wwwwww/.rrrrrr/ssssssss","125":".sssss/.srrrs/.sssss/.syyys/.sssss/.sgggs/.sssss/...h/...h","175":"bbbbbbbb/bhwwhhsb/bhhhhhsb/bbbbbbbb/bwwwwwwb/bwhhhhwb/bwwwwwwb/bbbbbbbb","220":"....ss/..ss/...s/.hhwhh/hhwswhh/hhhshhh/hhhhhhh/.sssss","240":"hhhhhhhhhh/hbbbbbbbbh/hbmmmmmbbh/hbbbbbbbbh/hhhhhhhhrh/....ss/..hhhhhh","275":"..rrrr/.rwwrrr/rrwrrwwr/rrrrrrrr/...ww/...ww/..hwwh","310":"..yyyy/.ywwwyy/.ywwyyy/..yyyy/..ssss/..hhhh/...ss","400":".yyy/y...y/y...yyyyyy/.yyy..y.y","450":".rrrrrr/rrwwwwrr/rrssssrr/rrrrrrrr/rrryyrrr/..ssss","550":"..mmmm..m/.mhwmmm.m/mmswmmmm/.mmmmm..m/..mmm","600":".wwwwww/whhmmmb/whmmhmb/wmmhmmb/wmhmmmb/bbbbbbb","650":"..ooo/..o.o/..ooo/...o/...o/.hhhhh/.hhshh/..hhh/...s","700":"rr....rr/.rhhhhr/.hwwwwh/hwwswwwh/hwwssswh/.hwwwwh/..hhhh/.s....s","825":"..hh/.yyyy/.yyyy/.ssss/.sggs/.sggs/.hhhh","900":"s.....s/.h...h/..h.h/...s/.hhhhhh/.bmmmbb/.ssssss","1100":".ssssss/.smmmms/.smbbms/.smmmms/.smmmms/.swwwws/.ssyyss","1200":"..www/.whh/wwh/wwh/wwh...w/.wwwww/..hhh","1275":"oooo/oyyo/oooo/oooooo/ooooooo/sssssss","1350":"y..y..y/yy.y.yy/yyyyyyy/yryyymy/yyyyyyy","1425":"..rrrr/.rrrrrr/hhhhhhhh/ssssssss"},
   5:'...oo..oo/...oyyyyo/..oywwyyo./.oywwwwyyo/oywwyyyyyo/oyyyoooyyo/.oooo..oo',
   8:'...rrrrrr/...wwwwww/...rrrrro/...rrrrro/...rrrrro/..rrrryyo/.wrrrryyo/wwrrrrro/.oooooo',
   12:'.ssssss/shhhhhs/sr...ys/s.....s/s.w.w.s/s..w..s/s.w.w.s/s.....s/s.mmm.s/s.....s/.sssss',
