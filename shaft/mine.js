@@ -123,15 +123,19 @@ function resetLab(){
 }
 function sync(t=Date.now(),force=false){
   if(online)return false
+  const today=Math.floor(slot(t)/4)
   const simulate=testing&&force
-  if(!simulate&&s.slot===slot(t)&&s.week===week(t))return false
+  if(!simulate&&s.stats[0]===today&&s.slot===slot(t)&&s.week===week(t))return false
   if(simulate||s.week!==week(t)){
     s.summary={number:seasonNo(s.week),depth:s.d,coins:s.c,earned:s.earned,hit:s.hit,max:s.max}
     s.pending=true
     s.seasons++
+    const keep=s.stats.slice(8)
     Object.assign(s,fresh(),{week:week(t)})
+    s.stats.splice(8,2,...keep)
   }
-  s.e=s.max
+  if(s.stats[0]!==today){s.stats.splice(0,4,today,0,0,0);s.c+=10;s.all+=10;s.earned+=10}
+  if(simulate||s.slot!==slot(t))s.e=s.max
   s.slot=slot(t)
   save()
   return true
@@ -365,6 +369,7 @@ async function flush(){
         if(data.status!=='ok')network.message='Сверяем прогресс…'
       }
     }
+    if(s.week===data.state.week&&s.rival&&data.state.d>s.rival[1]&&s.place>data.state.place)announce('Обгон · '+s.rival[0],'Место №'+data.state.place,125)
     Object.assign(s,data.state)
     replay()
     persist()
@@ -448,7 +453,7 @@ function render(){
     return '<button class="racer '+zone+(r.self?' own':'')+'" data-racer="'+i+'"><span>'+r.rank+(zone==='rise'?'↑':zone==='drop'?'↓':'')+'</span>'+avatar(r)+'<span class="who">'+escapeName(r.name)+(r.self?' · ты':'')+'</span><b>'+value(r)+'</b></button>'
   }
   root.innerHTML='<div class="switches">'+rankTabs.map((t,i)=>'<button data-tab="'+i+'" aria-pressed="'+(i===tab)+'">'+t+'</button>').join('')+'</div>'+
-    (tab===0?'<i>'+leagues[league]+' лига · №'+group+'</i><p><small>Игроков '+count+' / 30 · ↑ '+up+' · ↓ '+down+'<br>Для повышения нужен хотя бы 1 м. При равной глубине выше тот, кто раньше закончил копать.</small></p>':'<small>Все лиги · '+['','Глубина за неделю','Лучшая глубина','Всего добыто'][tab]+'</small>')+
+    (tab===0?'<i>'+badge(league)+leagues[league]+' лига · №'+group+'</i><p><small>Игроков '+count+' / 30 · ↑ '+up+' · ↓ '+down+'<br>Для повышения нужен хотя бы 1 м. При равной глубине выше тот, кто раньше закончил копать.</small></p>':'<small>Все лиги · '+['','Глубина за неделю','Лучшая глубина','Всего добыто'][tab]+'</small>')+
     '<div class="myrank">Твоё место · №'+self.rank+' из '+count+'<b>'+value(self)+'</b></div>'+
     (!rows.some(r=>r.self)?row(self,-1):'')+rows.map((r,i)=>{
       const label=tab!==0?'':r.rank===1&&up?'↑ Повышение от 1 м':down&&r.rank===count-down+1?'↓ Понижение':up&&r.rank===up+1?'Остаются в лиге':''
@@ -651,19 +656,22 @@ function pickFrame(hit,frame){
 const ctx=document.querySelector('canvas').getContext('2d')
 let last=0,impact=-500,broken=-500,scrollYMine=0,particles=[],labels=[]
 let current=rockIndex(layer()),previous=current,transition=-500
+let veinUntil=0,criticalUntil=0
 function effect(hit){
   impact=performance.now()
   if(hit.meters){
     broken=impact
     scrollYMine=(scrollYMine+12*hit.meters)%1575600
   }
-  const count=hit.meters?14:5
+  if(hit.vein)veinUntil=impact+540
+  if(hit.crit)criticalUntil=impact+150
+  const count=hit.crit||hit.vein?21:hit.meters?14:5
   for(let i=0;i<count;i++){
     const chip=i%3!==0
-    particles.push([114,178,(Math.random()-.5)*5,-1.2-Math.random()*3.8,chip?colors[current]:i%2?'#ffcd54':'#fff4d6',chip?2+i%3:1])
+    particles.push([114,178,(Math.random()-.5)*5,-1.2-Math.random()*3.8,hit.vein?'#ffc34e':hit.crit?'#ff8958':chip?colors[current]:i%2?'#ffcd54':'#fff4d6',chip?2+i%3:1])
   }
   if(particles.length>64)particles.splice(0,particles.length-64)
-  labels[0]=[impact,121,'-'+hit.damage,false,hit.crit]
+  if(hit.crit||impact>=criticalUntil)labels[0]=[impact,hit.crit?114:121,'-'+hit.damage,false,hit.crit]
   if(hit.coins)labels[1]=[impact,106,'+'+hit.coins,true]
 }
 const glyphs={
@@ -674,7 +682,7 @@ const glyphs={
 function label(t,[start,y,str,coin,crit]){
   const u=Math.max(0,(t-start)/510)
   if(u>=1)return
-  const size=str.length>7?1:2
+  const size=str.length>7?1:crit&&str.length<5?3:2
   const width=(str.length*4-1)*size+(coin?10:0)
   let x=(coin?73:109)-Math.floor(width/2)
   y-=Math.round(7*u)
@@ -742,6 +750,36 @@ function strataDetail(strip,seed){
       strip(6+3*i,9-i*2,1,1,cream)
     }
   }
+}
+const areas=['Верхняя шахта','Старые выработки','Грибные пещеры','Хрустальные гроты','Магматический разлом']
+const zone=()=>[100,250,500,1000].filter(d=>s.d>=d).length
+function scenery(t,shift,top){
+ const b=zone()
+ if(!b)return
+ r(-200,top,600,180-top,['','#99473319','#21796520','#4759ba25','#bb321832'][b])
+ for(let j=178-shift%53;j>top-20;j-=53){
+  const row=Math.floor((j+shift)/53)
+  for(const x of [18,162]){
+   if(b===1){
+     r(x,j-52,7,53,'#603945');r(x+1,j-52,2,53,'#ac6238')
+     r(x-2,j-7,11,6,slate);r(x-1,j-6,9,1,'#94afc2')
+   }else if(b===2){
+     for(let k=0;k<3;k++){
+       const u=x+k*6-8,y=j-5-(row+k*5+12)%9
+       r(u,y,2,15,'#90cfbd');r(u-4,y,10,3,'#398477');r(u-2,y-2,6,3,'#90cfbd');r(u,y-1,2,1,cream)
+     }
+     r(x-12,j+1,23,5,'#235451')
+   }else if(b===3){
+     for(let k=0;k<3;k++){
+       const u=x+k*6-10,h=6+((k*7+row+31)%13)
+       r(u,j-h,5,h,'#6763ae');r(u,j-h,2,h-2,'#78b3ce');r(u+1,j-h-2,3,3,'#aedffe');r(u+2,j-h-3,1,2,cream)
+     }
+   }else for(let k=0;k<11;k++){
+     const u=x+Math.round(Math.sin((row*53+k*5)*.11)*4)
+     r(u-3,j-52+k*5,10,5,'#8e352b');r(u,j-52+k*5,5,5,'#ee6d35');r(u+1,j-52+k*5,2,5,gold)
+   }
+  }
+ }
 }
 function shaft(C,t,shift,W,H){
   const top=230-H
@@ -824,6 +862,7 @@ function shaft(C,t,shift,W,H){
     }
   }
   // Sagging cable, a lost sock and a caged work light
+  scenery(t,shift,top)
   const lamp=Math.min(89,Math.max(78,top+58))
   for(let x=23;x<158;x++)r(x,lamp-10-Math.floor((x-90)**2/255),1,2,'#070e1c')
   r(58,lamp-16,3,6,'#ce9056');r(57,lamp-11,6,10,'#b44b47')
@@ -858,6 +897,10 @@ function shaft(C,t,shift,W,H){
   }
   r(62,180,32,2,ink)
   r(108,180,13,2,cream)
+  if(t<veinUntil)for(let i=0;i<15;i++){
+    const x=82+i*4,y=182+Math.round(3*Math.sin(i*.7))
+    r(x,y,5,4,'#ac6238');r(x,y,4,3,gold);r(x,y,2,1,cream)
+  }
   r(111,182,7,1,'#d99a58')
 }
 function miner(t,a,fall,age){
@@ -984,9 +1027,32 @@ function timers(){
   $('season').textContent='Сезон '+seasonNo(s.week)+'  ·  '+countdown(remaining(t))+'  ›'
   if($('count'))$('count').textContent=view===4?left:countdown(remaining(t))
 }
+$('season').insertAdjacentHTML('afterend','<div class="shiftRow"><button id="tasks" data-view="10"></button><span id="trail"></span></div>')
+$('pit').insertAdjacentHTML('beforeend','<div id="strikeNotice" hidden role="status"></div>')
+const seenKey='mine.seen.'+(account||storageKey)
+let seenItems=0
+try{seenItems=Number(localStorage.getItem(seenKey))||0}catch{}
+const alerts=[]
+function announce(title,detail,id){alerts.push([title,detail,id])}
+function banner(){
+ const el=$('strikeNotice')
+ if(!el||panel.open||!el.hidden||!alerts.length)return
+ const [title,detail,id]=alerts.shift()
+ el.innerHTML=relic(id)+'<div><b></b><small></small></div>'
+ el.querySelector('b').textContent=title
+ el.querySelector('small').textContent=detail
+ el.hidden=false
+ setTimeout(()=>{el.hidden=true;banner()},2000)
+}
 const notices=[]
 const fmt=n=>n.toLocaleString('ru-RU')
 function ui(items=[]){
+  for(const item of items)announce(item[1],item[0]+' м · '+item[2],item[0])
+  banner()
+  tabs[1].classList.toggle('unread',collected(s)>seenItems)
+  const z=s.stats
+  $('tasks').textContent='Задания '+jobs.filter(([g],i)=>z[i+1]>=g).length+'/3'
+  $('trail').textContent=z[5]?'Усиление · '+z[5]:z[6]?'Доход ×2 · '+z[6]:z[7]?'Бесплатно · '+z[7]:s.rival?String(s.rival[0]).slice(0,13)+' · +'+Math.max(0,s.rival[1]-s.d)+' м':areas[zone()]
   notices.push(...items)
   if(Date.now()>=until&&notices.length){
     const item=notices.shift()
@@ -1069,14 +1135,25 @@ function relic(d){
   const top=Math.floor((16-rows.length)/2)
   return '<svg aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges">'+rows.map((row,y)=>[...row].map((c,x)=>palette[c]?'<rect x="'+(x+left)+'" y="'+(y+top)+'" width="1" height="1" fill="'+palette[c]+'"/>':'').join('')).join('')+'</svg>'
 }
+const badge=l=>'<span style="color:'+['','#d99a58','#ce744a','#b5c8dc','#ffc34e','#90cfbd'][l]+'">◆ '+l+'</span> '
+function shiftPanel(){
+ const z=s.stats
+ const goals=[['Первый рабочий день',s.best>=10],['А выйти можно?',s.best>=100],['До ядра рукой подать',s.best>=1000],['Трудоголик',z[9]>=10000],['Археолог',collected(s)>=20],['Бригадир',s.bonus>=100],['Мама, я чемпион',s.history?.some(h=>h.place===1&&h.depth>0)]]
+ return '<i>Вход за сегодня · +10 ◉</i><p>Обновление в 00:00 МСК. Монеты за задания начисляются автоматически.</p>'+
+ jobs.map(([goal,name,pay],i)=>card(name+' · '+Math.min(goal,z[i+1])+'/'+goal,(z[i+1]>=goal?'✓ ':'')+'+'+pay+' ◉')).join('')+
+ '<h3>Достижения</h3>'+goals.map(([name,ok])=>card(name,ok?'✓':'—')).join('')+
+ '<p>Финишей в десятке с момента обновления · '+(s.cups||0)+'</p>'+action(2,'История сезонов')
+}
 function album(){
-  return '<i>Собрано '+collected(s)+' / '+finds.length+'</i><div class="album">'+finds.map(([d,title,j,extra])=>{
+  return '<i>Собрано '+collected(s)+' / '+finds.length+'</i><div class="album">'+finds.map(([d,title,j,extra],i)=>{
     const ok=extra?s.best>=d:s.found.includes(d)
-    return '<article class="'+(ok?'':'locked')+'">'+d+' м'+relic(d)+(ok?'<b>'+title+'</b><small>'+j+'</small>':'???')+'</article>'
+    const k=Math.floor(i/5)
+    const group=i%5?'':'<div class="setName">'+sets[k]+' · '+(s.stats[8]>k?'✓ ':'')+'30 ◉</div>'
+    return group+'<article class="'+(ok?'':'locked')+'">'+d+' м'+relic(d)+(ok?'<small>'+['Обычная','Обычная','Редкая','Редкая','Уникальная'][i%5]+'</small>':'')+(ok?'<b>'+title+'</b><small>'+j+'</small>':'???')+'</article>'
   }).join('')+'</div>'
 }
 function records(){
-  return card('В этом сезоне',fmt(s.d)+' м')+card('Лучшая глубина',fmt(s.best)+' м')+card('Всего добыто',fmt(s.all)+' ◉')+(s.summary?action(5,'Итоги сезона '+s.summary.number):'')+'<small>'+(online?'Облачное сохранение':local?'Сохранено в этом браузере':'Хранилище недоступно')+'</small>'
+  return (s.history||[]).map(h=>card('Сезон '+h.season+' · №'+h.place,h.depth+' м')).join('')+card('В этом сезоне',fmt(s.d)+' м')+card('Лучшая глубина',fmt(s.best)+' м')+card('Всего добыто',fmt(s.all)+' ◉')+(s.summary?action(5,'Итоги сезона '+s.summary.number):'')+'<small>'+(online?'Облачное сохранение':local?'Сохранено в этом браузере':'Хранилище недоступно')+'</small>'
 }
 function rules(){
   return '<small>До конца сезона</small><div class="big" id="count"></div><p>Копай как можно глубже. Каждый понедельник в 00:00 МСК начинается новый сезон.</p>'+card('Сейчас',fmt(s.d)+' м')+'<p>Глубина, монеты и прокачка сбросятся. Находки, рекорд и бонус за друзей останутся.</p>'+action(2,'Мои рекорды')
@@ -1086,11 +1163,11 @@ function empty(){
 }
 function results(){
   const a=s.summary
-  return '<i>Сезон '+a.number+' завершён</i>'+card('Глубина',a.depth+' м')+(a.earned!=null?card('Заработано монет',fmt(a.earned)+' ◉'):'')+card('Осталось монет',fmt(a.coins)+' ◉')+card('Урон кирки',a.hit)+card('Лимит энергии',a.max)+(a.place?card('Место в группе',a.place+(a.groupSize?' / '+a.groupSize:''))+card('Лига',leagues[a.league]+' → '+leagues[a.nextLeague||s.league])+card('Итог',a.nextLeague>a.league?'Повышение':a.nextLeague<a.league?'Понижение':'Лига сохранена'):'')+'<p>Коллекция и рекорд сохранены.</p><button class="action" data-close>В шахту</button>'
+  return badge(a.nextLeague||s.league||1)+'<i>Сезон '+a.number+' завершён</i>'+card('Глубина',a.depth+' м')+(a.earned!=null?card('Заработано монет',fmt(a.earned)+' ◉'):'')+card('Осталось монет',fmt(a.coins)+' ◉')+card('Урон кирки',a.hit)+card('Лимит энергии',a.max)+(a.place?card('Место в группе',a.place+(a.groupSize?' / '+a.groupSize:''))+card('Лига',leagues[a.league]+' → '+leagues[a.nextLeague||s.league])+card('Итог',a.nextLeague>a.league?'Повышение':a.nextLeague<a.league?'Понижение':'Лига сохранена'):'')+'<p>Коллекция и рекорд сохранены.</p><button class="action" data-close>В шахту</button>'
 }
 function profilePanel(){
   const identity='<div class="identity"><span class="face" id="portrait"></span><strong id="nickname"></strong></div>'
-  return identity+(online?'<small>Имя и фото Telegram видны другим игрокам</small>'+
+  return identity+action(10,"Задания и достижения")+(online?'<small>Имя и фото Telegram видны другим игрокам</small>'+
     action(8,leagues[s.league]+' · группа №'+s.group+' · место '+s.place):'')+
     '<h3>Сезон '+seasonNo(s.week)+'</h3>'+
     card('Глубина',fmt(s.d)+' м')+card('Баланс',fmt(s.c)+' ◉')+card('Заработано за сезон',fmt(s.earned)+' ◉')+
@@ -1112,8 +1189,9 @@ function playerIcon(b=$('player')){
 function show(n){
   if(n===7&&!testing)return
   view=n
-  const titles=['Прокачка','Находки','Рекорды','Сезон '+seasonNo(s.week),'Нет энергии','Итоги недели','Профиль','Тестовая шахта','Рейтинг','Друзья']
-  $('body').innerHTML='<h2 id="heading">'+titles[n]+'</h2>'+[shop,album,records,rules,empty,results,profilePanel,controls,()=>'<div id="standings"></div>',()=>'<div id="friends"></div>'][n]()
+  if(n===1){seenItems=collected(s);tabs[1].classList.remove('unread');try{localStorage.setItem(seenKey,seenItems)}catch{}}
+  const titles=['Прокачка','Находки','Рекорды','Сезон '+seasonNo(s.week),'Нет энергии','Итоги недели','Профиль','Тестовая шахта','Рейтинг','Друзья','Смена']
+  $('body').innerHTML='<h2 id="heading">'+titles[n]+'</h2>'+[shop,album,records,rules,empty,results,profilePanel,controls,()=>'<div id="standings"></div>',()=>'<div id="friends"></div>',shiftPanel][n]()
   if(n===9)friends()
   if(n===8)openBoard()
   if(n===6){$('nickname').textContent=profile.name;playerIcon($('portrait'))}
@@ -1169,12 +1247,17 @@ function refresh(){
 }
 function dig(){
   if(refresh()||!network.ready||panel.open){stop();return}
+  const oldZone=zone()
   const hit=mine()
   if(hit){enqueue('dig');effect(hit)
     if((hit.vein||hit.free)&&Date.now()>=until&&!hit.items.length){
       note=hit.vein?'Золотая жила · добыча ×3':'Выносливость · энергия сохранена'
       until=Date.now()+850
     }
+    if(zone()!==oldZone)announce(areas[zone()],'Новый горизонт',350)
+    if(hit.event!=null)announce(incidents[hit.event],'Событие',[32,825,175,650,42][hit.event])
+    if(hit.pay)announce('Задание выполнено','+'+hit.pay+' ◉',85)
+    if(hit.completed)announce(sets[hit.completed-1],'Коллекция · +30 ◉',5)
     ui(hit.items)}
   if(!s.e){stop();show(4)}
 }
