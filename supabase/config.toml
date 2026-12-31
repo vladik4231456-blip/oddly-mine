@@ -1,2 +1,6 @@
 [functions.mine]
 verify_jwt = false
+
+# Validates Telegram initData or the webhook secret itself.
+[functions.mine-stars-check]
+verify_jwt = false
